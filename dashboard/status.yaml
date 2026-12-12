@@ -1,6 +1,6 @@
 # What the dashboard's first page says about the project. Kept by hand: change a line when the
 # thing it describes changes. The run counts beside it are read from the results files.
-as_of: 12 December 2026
+as_of: 13 December 2026
 tests: 478                      # filled in after each full test run
 spent: "₹0"
 
@@ -20,8 +20,8 @@ built:
   - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
   - {name: The plan registered on OSF, what: "Submitted on 12 December, before the main runs."}
   - {name: The program that tests the predictions, what: "Written before any result of the main runs was in, together with the rule that draws the 30 pairs."}
+  - {name: The main runs, what: "Done in the night of 12 December: 1,560 of 1,560 runs, none excluded. Four of the seven predictions tested so far are supported, two are suggestive, one is not supported."}
 
 needed:
-  - {name: The main runs, who: Running, what: "1,560 runs on your Kaggle account since the evening of 12 December. Bring the results file back when it says FINISHED."}
-  - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. The pairs are drawn from the main runs, so this comes after them."}
+  - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. The pairs are drawn by a rule fixed before the results. Claude makes the forms, you find the people."}
   - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
