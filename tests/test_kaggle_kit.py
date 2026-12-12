@@ -376,6 +376,7 @@ def test_the_colab_notebook(tmp_path):
     for c in cells:
         compile(c, "cell", "exec")
     assert nb["metadata"]["accelerator"] == "GPU" and nb["metadata"]["colab"]["gpuType"] == "T4"
+    assert "PYTHONPATH" in cells[-2] and "env=ENV" in cells[-2]               # Colab's own folders are left out
     assert "drive.mount" in cells[0] and "--save-every 5" in cells[0] and "files.download" in cells[-1]
     assert 'STAGE = "security"' in cells[1] and 'MODELS = "qwen,gemma"' in cells[1]
     with pytest.raises(SystemExit):

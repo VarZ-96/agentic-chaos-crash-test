@@ -111,7 +111,9 @@ sh(*UV, "pip", "install", "-q", "--python", PY, "-r", CODE / "requirements.lock"
 
 args = [PY, "-u", CODE / "scripts" / "kaggle_run.py", "--stage", STAGE, "--models", MODELS, "--part", PART,
         *os.environ.get("ACCT_ARGS", "").split()]
-with subprocess.Popen([str(a) for a in args], cwd=CODE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+# Colab hands its own Python folders to every program; our copy of Python must use only its own.
+ENV = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+with subprocess.Popen([str(a) for a in args], cwd=CODE, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                       text=True, encoding="utf-8", errors="replace", bufsize=1) as p:
     for line in p.stdout:
         print(line, end="", flush=True)
