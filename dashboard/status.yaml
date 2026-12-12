@@ -12,15 +12,15 @@ built:
   - {name: The score, what: "From −1 to +1, with the check that tries 10,000 other sets of weights."}
   - {name: The runner, what: "Does hundreds of runs one after another and carries on where it stopped."}
   - {name: "Imran's double order, live", what: "One button on this dashboard, or one command."}
-  - {name: The whole plan in code, what: "The 1,950 runs and both before-and-after tests. Your supervisor said yes to the plan on 12 December."}
-  - {name: The Kaggle notebook, what: "One file that does the entry test by itself on free graphics cards. Tried from start to finish on Linux with a pretend AI."}
+  - {name: The whole plan in code, what: "The 1,560 main runs with both before-and-after tests. Your supervisor said yes to the plan on 12 December."}
+  - {name: The Kaggle notebooks, what: "One file per step. It does its part by itself on free graphics cards. Each is tried from start to finish on Linux with a pretend AI first."}
+  - {name: The entry test, what: "Done on 12 December in two rounds. Two models passed: Qwen3 30B (82 of 90) and Gemma 4 26B (89 of 90). Ministral 3 and gpt-oss-20b did not."}
+  - {name: The trial run, what: "Done on 12 December: 210 runs with every fault once. No technical problem found. These runs are not used in the paper."}
   - {name: The code saved in git, what: "On this laptop only, so far."}
   - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
 
 needed:
-  - {name: The entry test on Kaggle, who: You, what: "Import ACCT-kaggle.ipynb, switch on the GPU and Internet, press Save Version. Then bring the results file back. The steps are in Chapter 11 of the guide."}
-  - {name: The plan registered on OSF, who: You, what: "The text is drafted. Claude fills in the two models, you create a free account and submit it. Before the first real crash test."}
-  - {name: The trial run, who: You start it, what: "210 runs on Kaggle, to find technical problems. Not used in the paper."}
-  - {name: The real runs, who: You start them, what: "The main crash test and the two before-and-after tests: 1,560 runs, in several Kaggle sessions."}
-  - {name: The check with people, who: Both, what: "Nine people judge 30 pairs of runs. The pairs are drawn from the real runs, so this comes after them."}
+  - {name: The plan registered on OSF, who: You, what: "The text is ready. Create a free account, paste the text and submit it. This comes before the main runs."}
+  - {name: The main runs, who: You start them, what: "Import ACCT-main-test.ipynb on Kaggle, GPU T4 x2 and Internet on, press Save Version. 1,560 runs. Then bring the results file back."}
+  - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. The pairs are drawn from the main runs, so this comes after them."}
   - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
