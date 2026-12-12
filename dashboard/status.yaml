@@ -1,7 +1,7 @@
 # What the dashboard's first page says about the project. Kept by hand: change a line when the
 # thing it describes changes. The run counts beside it are read from the results files.
 as_of: 12 December 2026
-tests: 468                      # filled in after each full test run
+tests: 478                      # filled in after each full test run
 spent: "₹0"
 
 built:
@@ -18,9 +18,10 @@ built:
   - {name: The trial run, what: "Done on 12 December: 210 runs with every fault once. No technical problem found. These runs are not used in the paper."}
   - {name: The code saved in git, what: "On this laptop and on GitHub, in the branch main."}
   - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
+  - {name: The plan registered on OSF, what: "Submitted on 12 December, before the main runs."}
+  - {name: The program that tests the predictions, what: "Written before any result of the main runs was in, together with the rule that draws the 30 pairs."}
 
 needed:
-  - {name: The plan registered on OSF, who: You, what: "The text is ready. Create a free account, paste the text and submit it. This comes before the main runs."}
-  - {name: The main runs, who: You start them, what: "Import ACCT-main-test.ipynb on Kaggle, GPU T4 x2 and Internet on, press Save Version. 1,560 runs. Then bring the results file back."}
+  - {name: The main runs, who: Running, what: "1,560 runs on your Kaggle account since the evening of 12 December. Bring the results file back when it says FINISHED."}
   - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. The pairs are drawn from the main runs, so this comes after them."}
   - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
