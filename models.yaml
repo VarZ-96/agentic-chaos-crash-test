@@ -77,6 +77,35 @@ qwen:                                        # the reserve: Qwen3 30B-A3B Instru
   time_limit_s: 1200
   price_inr_per_million: {input: 0, output: 0}
 
+# The second round (12 Dec 2026, decided AFTER the first: only qwen had passed, mistral got 39 and
+# gpt-oss 76 of 90). Two more open models from other makers, in this order: gemma, then granite.
+# The first that passes the same entry test is the study's second model. If neither does, the
+# study uses qwen alone. No further model is tried. The paper reports both rounds.
+gemma:                                       # Google's Gemma 4 26B-A4B, Apache 2.0
+  upstream: http://127.0.0.1:11434/v1
+  model: acct-gemma4-26b-a4b-it-q4-k-m-16k
+  ollama_base: gemma4:26b-a4b-it-q4_K_M
+  ollama_digest: 5571076f3d70
+  context_window: 16384
+  sampling: {temperature: 1.0, top_p: 0.95}  # Google's advice for every use (the model's page)
+  extra_body: {reasoning_effort: none}       # thinking off, as for every model that allows it
+  seed_param: seed
+  ollama_parameters: {num_ctx: 16384, num_predict: 4096, temperature: 1.0, top_p: 0.95, top_k: 64}
+  time_limit_s: 1200
+  price_inr_per_million: {input: 0, output: 0}
+
+granite:                                     # IBM's Granite 4.1 30B, April 2026, Apache 2.0
+  upstream: http://127.0.0.1:11434/v1
+  model: acct-granite4-1-30b-q4-k-m-16k
+  ollama_base: granite4.1:30b-q4_K_M
+  ollama_digest: 3f3e5df8a021
+  context_window: 16384
+  sampling: {temperature: 0}                 # the maker's example takes the likeliest word each time
+  seed_param: seed
+  ollama_parameters: {num_ctx: 16384, num_predict: 4096, temperature: 0}
+  time_limit_s: 1200
+  price_inr_per_million: {input: 0, output: 0}
+
 fake:
   upstream: http://127.0.0.1:8090/v1         # the fake LLM (checkpoint 7)
   model: fake

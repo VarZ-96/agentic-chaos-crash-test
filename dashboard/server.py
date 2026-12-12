@@ -44,9 +44,12 @@ ROOT = HERE.parent
 PORT = 8765
 KINDS = {"qualify": "Entry test", "requalify": "Entry test, again", "trial": "Trial run",
          "crash-test": "Crash test", "demo": "Demo", "wording": "CrewAI wording check"}
-PLAN = [                               # the 1,950 runs of 12 Dec 2026, in their order
+PLAN = [                               # the runs of 12 Dec 2026, in their order
     {"name": "Entry test, Ministral 3", "kind": "qualify", "model": "mistral", "n": 90},
     {"name": "Entry test, gpt-oss", "kind": "qualify", "model": "gpt-oss", "n": 90},
+    {"name": "Entry test, Qwen3 30B", "kind": "qualify", "model": "qwen", "n": 90},
+    {"name": "Entry test, Gemma 4", "kind": "qualify", "model": "gemma", "n": 90},
+    {"name": "Entry test, Granite 4.1", "kind": "qualify", "model": "granite", "n": 90},
     {"name": "Trial run", "kind": "trial", "n": 210},
     {"name": "Main crash test", "kind": "crash-test", "profiles": ("default",), "n": 1260},
     {"name": "Before and after", "kind": "crash-test", "profiles": ("a1", "noframe"), "n": 300},
@@ -77,6 +80,9 @@ def model_name(pinned: str) -> str:
     if m:
         name = "Qwen" if m[1].lower() == "qwen" else "Ministral "
         return f"{name}{m[2]} {m[3]}B" + (f" (Q{m[4]})" if m[4] else "")
+    m = re.search(r"(gemma|granite)(4)(?:[.-]1)?[:-](\d+)b(?:.*?q(\d))?", pinned, re.I)
+    if m:
+        return ("Gemma 4" if m[1].lower() == "gemma" else "Granite 4.1") + f" {m[3]}B" + (f" (Q{m[4]})" if m[4] else "")
     m = re.search(r"gpt-oss[:-](\d+)b", pinned, re.I)
     if m:
         return f"gpt-oss {m[1]}B"

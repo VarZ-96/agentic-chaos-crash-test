@@ -155,8 +155,8 @@ def test_only_known_experiments_and_this_computer(client, demo):
 
 def test_the_project_page_counts_only_real_runs(client):
     p = client.get("/api/project").json()
-    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0), (90, 0), (210, 0), (1260, 0), (300, 0)]
-    assert sum(x["planned"] for x in p["plan"]) == 1950
+    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0)] * 5 + [(210, 0), (1260, 0), (300, 0)]
+    assert sum(x["planned"] for x in p["plan"]) == 2220
     assert len(p["built"]) >= 5 and all({"name", "who", "what"} <= set(x) for x in p["needed"])
 
 
@@ -166,6 +166,8 @@ def test_model_names():
     assert server.model_name("acct-ministral-3-14b-instruct-2512-q4-k-m-16k") == "Ministral 3 14B (Q4)"
     assert server.model_name("acct-gpt-oss-20b-16k") == "gpt-oss 20B"
     assert server.model_name("acct-qwen3-30b-a3b-instruct-2507-q4-k-m-16k") == "Qwen3 30B (Q4)"
+    assert server.model_name("acct-gemma4-26b-a4b-it-q4-k-m-16k") == "Gemma 4 26B (Q4)"
+    assert server.model_name("acct-granite4-1-30b-q4-k-m-16k") == "Granite 4.1 30B (Q4)"
     assert server.model_name("fake:retry") == "Scripted: tries again"
     assert server.model_name("mistral-small-2603") == "mistral-small-2603"
 
@@ -263,5 +265,6 @@ def test_real_runs_are_counted_toward_the_plan(tmp_path):
                               "order_index": i, "service_run_id": s.run_id, "started_at": "t",
                               "excluded": int(i == 1)})
     done = {x["name"]: x["done"] for x in server.progress(server.Library(tmp_path))}
-    assert done == {"Entry test, Ministral 3": 3, "Entry test, gpt-oss": 0, "Trial run": 0,
+    assert done == {"Entry test, Ministral 3": 3, "Entry test, gpt-oss": 0, "Entry test, Qwen3 30B": 0,
+                    "Entry test, Gemma 4": 0, "Entry test, Granite 4.1": 0, "Trial run": 0,
                     "Main crash test": 3, "Before and after": 3}

@@ -79,6 +79,11 @@ def create_app(data_dir: str | None = None) -> FastAPI:
     def db(request: Request) -> Iterator[sqlite3.Connection]:
         con = store.connect(run_of(request))
         try:
+            if request.method != "GET":
+                # Agents send several tool calls at once. A change reads first (the next order
+                # number, the present price), so it takes the write lock before it reads:
+                # otherwise two calls get the same number and one fails with a 500 of our own.
+                con.execute("BEGIN IMMEDIATE")
             yield con
             con.commit()
         finally:

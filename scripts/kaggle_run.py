@@ -12,6 +12,9 @@ of models.yaml, checks it (scripts/local_kit.py check) and does its runs.
 entry       the entry test, 90 runs a model with nothing broken. The candidates and their order
             are fixed: mistral, gpt-oss, qwen. It stops as soon as two have passed, so qwen is
             only run if one of the others fails. These two are the study's models.
+round2      after the first entry test, which only qwen passed: the trial run with qwen, then the
+            entry test for two more candidates, gemma and granite. The first of them that passes
+            is the second model; if neither does, the study uses qwen alone.
 trial       210 runs on one model, to find technical problems; not used in the paper.
 crash-test  the main crash test and both before-and-after tests, 780 runs a model.
 
@@ -47,7 +50,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 CANDIDATES = ("mistral", "gpt-oss", "qwen")          # the order is the rule: fixed 12 Dec 2026
 NEEDED = 2
-GRID_SEED = {"entry": 7, "trial": 11, "crash-test": 12}
+FIRST_ROUND = ("qwen",)                              # what the entry test of 12 Dec 2026 gave
+SECOND_ROUND = ("gemma", "granite")                  # fixed after it, before either of them ran; there is no third
+GRID_SEED = {"entry": 7, "round2": 11, "trial": 11, "crash-test": 12}
 OLLAMA_VERSION = "0.40.22"
 OLLAMA_TAR = (f"https://github.com/ollama/ollama/releases/download/v{OLLAMA_VERSION}/ollama-linux-amd64.tar.zst",
               "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2")
@@ -205,10 +210,11 @@ def judge(data: Path, alias: str) -> dict:
     return json.loads((data / "reports" / f"entry-{alias}_verdict.json").read_text(encoding="utf-8"))
 
 
-def entry(url: str, cfgs: dict, data: Path, scratch: Path, left) -> list[str]:
+def entry(url: str, cfgs: dict, data: Path, scratch: Path, left, candidates: tuple[str, ...] | None = None,
+          already: tuple[str, ...] = ()) -> list[str]:
     """The entry test by its fixed rule. Returns the summary, in plain words."""
-    lines, passed, waiting = [], [], False
-    for alias in CANDIDATES:
+    lines, passed, waiting = [], list(already), False
+    for alias in CANDIDATES if candidates is None else candidates:
         if len(passed) == NEEDED:
             lines.append(f"{alias}: not needed, two models have passed")
             continue
@@ -241,6 +247,16 @@ def entry(url: str, cfgs: dict, data: Path, scratch: Path, left) -> list[str]:
     else:
         lines.append("DECISION: no model passed. Do not start the crash test.")
     return lines
+
+
+def round2(url: str, cfgs: dict, data: Path, scratch: Path, left) -> list[str]:
+    """The trial run with the model that passed, then the second round of the entry test."""
+    try:
+        lines = ["TRIAL RUN", *stage_runs("trial", list(FIRST_ROUND), url, cfgs, data, scratch, left)]
+    except Stop as exc:                                   # the entry tests do not depend on it
+        lines = ["TRIAL RUN", f"STOPPED: {exc}"]
+    return [*lines, "", "ENTRY TEST, SECOND ROUND",
+            *entry(url, cfgs, data, scratch, left, SECOND_ROUND, FIRST_ROUND)]
 
 
 def shares(part: str, stage: str, models: list[str]) -> dict[str, tuple[int, ...]]:
@@ -332,13 +348,16 @@ def main(argv: list[str] | None = None) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     proc, lines, code = None, [], 0
     try:
-        if args.stage != "entry" and (not models or any(m not in CANDIDATES for m in models)):
-            raise Stop(f"Set MODELS to the models that passed the entry test, from: {', '.join(CANDIDATES)}")
+        known = (*CANDIDATES, *SECOND_ROUND)
+        if args.stage not in ("entry", "round2") and (not models or any(m not in known for m in models)):
+            raise Stop(f"Set MODELS to the models that passed the entry test, from: {', '.join(known)}")
         shares(args.part, args.stage, models)                # a wrong part is refused before any download
         restore(args.inputs, data)
         proc = start_ollama(args.ollama, args.scratch, data / "ollama.log")
         if args.stage == "entry":
             lines = entry(args.ollama, cfgs, data, args.scratch, left)
+        elif args.stage == "round2":
+            lines = round2(args.ollama, cfgs, data, args.scratch, left)
         else:
             lines = stage_runs(args.stage, models, args.ollama, cfgs, data, args.scratch, left, args.part)
     except Stop as exc:

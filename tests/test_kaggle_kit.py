@@ -109,6 +109,25 @@ def test_one_model_or_none(tmp_path, ollama, quick, fail, words):
     assert words in run(tmp_path, ollama(), "--stage", "entry")[1]
 
 
+@pytest.mark.parametrize("fail, words, ran", [
+    ((), "the study's two models are qwen and gemma", ["qwen", "gemma"]),
+    (("gemma",), "the study's two models are qwen and granite", ["qwen", "gemma", "granite"]),
+    (("gemma", "granite"), "only qwen passed", ["qwen", "gemma", "granite"])])
+def test_the_second_round(tmp_path, ollama, quick, fail, words, ran):
+    asked, right, _ = quick
+    right.update(dict.fromkeys(fail, 10))
+    code, summary, _ = run(tmp_path, ollama(), "--stage", "round2")
+    assert code == 0 and words in summary and "qwen: 210 of 210 runs done" in summary
+    assert [a[1] for a in asked] == ran and asked[0][0] == "trial"
+    assert asked[1][0] == "entry-gemma"
+
+
+def test_the_second_round_goes_on_when_the_trial_cannot_run(tmp_path, ollama, quick):
+    server = ollama(digests={MODELS["qwen"]["ollama_base"]: "0" * 64})
+    _, summary, _ = run(tmp_path, server, "--stage", "round2")
+    assert "STOPPED: qwen failed the check" in summary and "qwen and gemma" in summary
+
+
 def test_a_stopped_session_is_continued_from_its_output(tmp_path, ollama, quick):
     asked, _, limit = quick
     server = ollama()
@@ -350,7 +369,7 @@ def test_ollama_is_downloaded_started_and_stopped(tmp_path, monkeypatch, served)
 
 
 def test_the_candidates_are_pinned():
-    for a in kaggle_run.CANDIDATES:
+    for a in (*kaggle_run.CANDIDATES, *kaggle_run.SECOND_ROUND):
         m = MODELS[a]
         assert DIGESTS[m["ollama_base"]].startswith(m["ollama_digest"])
         assert m["ollama_parameters"]["num_ctx"] == m["context_window"]

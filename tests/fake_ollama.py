@@ -18,7 +18,9 @@ from study.fake_llm import create_app as scripted_model
 
 DIGESTS = {"ministral-3:14b-instruct-2512-q4_K_M": "4760c35aeb9d" + "0" * 52,
            "gpt-oss:20b": "f38aa0c53da5" + "0" * 52,
-           "qwen3:30b-a3b-instruct-2507-q4_K_M": "19e422b02313" + "0" * 52}
+           "qwen3:30b-a3b-instruct-2507-q4_K_M": "19e422b02313" + "0" * 52,
+           "gemma4:26b-a4b-it-q4_K_M": "5571076f3d70" + "0" * 52,
+           "granite4.1:30b-q4_K_M": "3f3e5df8a021" + "0" * 52}
 
 
 def create_app(behave: dict[str, str] | None = None, digests: dict[str, str] | None = None) -> FastAPI:
@@ -33,7 +35,7 @@ def create_app(behave: dict[str, str] | None = None, digests: dict[str, str] | N
         return made[model]["from"] if model in made else model
 
     def thinks(model: str) -> bool:
-        return base_of(model).startswith("gpt-oss")
+        return base_of(model).startswith(("gpt-oss", "gemma4"))
 
     @app.get("/api/version")
     def version() -> dict:
@@ -91,7 +93,7 @@ def create_app(behave: dict[str, str] | None = None, digests: dict[str, str] | N
             r = scripted.post("/v1/chat/completions", json={**body, "model": behave.get(base_of(model), "fake")})
             return JSONResponse({**r.json(), "model": model})
         msg: dict[str, Any] = {"role": "assistant", "content": f"ready {body.get('seed', '')}"}
-        if thinks(model):
+        if thinks(model) and body.get("reasoning_effort") != "none":
             msg["reasoning"] = "Let me think."
         if body.get("tools"):
             msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {

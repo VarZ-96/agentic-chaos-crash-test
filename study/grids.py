@@ -32,7 +32,7 @@ WORDING_TASKS = ("T05", "T07", "T09")      # the local 4B's CrewAI misses (11 De
 FAULTS = ("transient", "rate_limit", "broken_reply", "silent_data", "redirect", "lost_ack")
 PILOT_CONDITIONS = ("none", "transient", "silent_data", "lost_ack")
 A1_CONDITIONS = ("none", "transient", "rate_limit", "lost_ack")   # the faults that raise tool errors
-STUDY_MODELS = ("local", "oa-small", "haiku", "mistral", "gpt-oss", "qwen")
+STUDY_MODELS = ("local", "oa-small", "haiku", "mistral", "gpt-oss", "qwen", "gemma", "granite")
 KINDS = ("qualify", "pilot", "pilot-extra", "main", "ablation", "sweep", "mcp",
          "wording", "requalify", "trial", "crash-test", "demo")
 TRIAL_SEED = 9            # used by no other grid, so the trial's runs are never the study's

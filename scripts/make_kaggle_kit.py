@@ -46,7 +46,7 @@ If the summary at the end says NOT FINISHED: press *Add Input*, pick this notebo
 and save and run it again. It goes on where it stopped.
 """
 SETTINGS = '''\
-STAGE = "{stage}"      # entry = the entry test; later: trial, crash-test
+STAGE = "{stage}"      # entry, round2 (trial run and two more candidates), trial or crash-test
 MODELS = "{models}"          # only for the later stages: the models that passed, e.g. "mistral,gpt-oss"
 PART = "{part}"            # only when several accounts share the crash test, e.g. "mistral:1"
 '''
@@ -142,13 +142,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT.parent / "ACCT-kaggle.ipynb",
                     help="the notebook; with --accounts, the folder for the notebooks is made beside it")
-    ap.add_argument("--stage", default="entry", choices=["entry", "trial", "crash-test"])
+    ap.add_argument("--stage", default="entry", choices=["entry", "round2", "trial", "crash-test"])
     ap.add_argument("--models", default="", help="for trial and crash-test: the models that passed")
     ap.add_argument("--accounts", type=int, default=1, help="share the crash test between so many accounts")
     ap.add_argument("--allow-changes", action="store_true", help="for tests: files not yet in git are used as they are")
     args = ap.parse_args(argv)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
-    if (args.stage == "entry") == bool(models):
+    if (args.stage in ("entry", "round2")) == bool(models):
         ap.error("--models goes with --stage trial or crash-test, and they need it")
     if args.accounts > 1 and args.stage != "crash-test":
         ap.error("only the crash test is shared between accounts")
