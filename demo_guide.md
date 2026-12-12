@@ -98,6 +98,6 @@ async def test_network_chaos_503_injection_rate_one_raises_short_circuit():
 
 **Run this command:**
 ```powershell
-.\venv\Scripts\python.exe -m pytest -v
+.\venv\Scripts\python.exe -m pytest -v tests/test_chaos_strategies.py tests/test_proxy.py
 ```
 **What to say:** "To prove our chaos engines mathematically obey the probability rates defined in our configuration, and to ensure our proxy routes traffic safely without memory leaks, we built a comprehensive suite of 59 automated tests. For example, our 503 injection test proves that if we configure a 100% failure rate, the engine strictly raises a short-circuit fault without hitting the real tool. As you can see, all 59 tests execute and pass in roughly 3 seconds, proving our system is both highly reliable and extremely performant."

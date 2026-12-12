@@ -16,7 +16,7 @@ built:
   - {name: The Kaggle notebooks, what: "One file per step. It does its part by itself on free graphics cards. Each is tried from start to finish on Linux with a pretend AI first."}
   - {name: The entry test, what: "Done on 12 December in two rounds. Two models passed: Qwen3 30B (82 of 90) and Gemma 4 26B (89 of 90). Ministral 3 and gpt-oss-20b did not."}
   - {name: The trial run, what: "Done on 12 December: 210 runs with every fault once. No technical problem found. These runs are not used in the paper."}
-  - {name: The code saved in git, what: "On this laptop only, so far."}
+  - {name: The code saved in git, what: "On this laptop and on GitHub, in the branch main."}
   - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
 
 needed:
