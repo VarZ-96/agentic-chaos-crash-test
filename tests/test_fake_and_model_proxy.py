@@ -214,7 +214,8 @@ def test_a_providers_refusals_are_waited_out_and_never_reach_the_agent(tmp_path)
     seen, [r], [row] = _call(tmp_path, [(429, {"retry-after": "0.2"}), (503, {}), ("down", {})], retry=RETRY)
     assert r.status_code == 200 and len(seen) == 4
     assert row["status"] == 200 and row["flag"] == "provider_retries=3" and row["i"] == 1
-    assert seen[1] - seen[0] >= 0.19                       # the wait the provider asked for
+    # the 0.2 s the provider asked for, not our own 0.02 s (Windows' clock ticks in 0.016 s steps)
+    assert seen[1] - seen[0] >= 0.16
 
 
 def test_retries_end_and_only_the_listed_statuses_are_retried(tmp_path):

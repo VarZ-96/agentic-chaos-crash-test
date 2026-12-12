@@ -337,3 +337,14 @@ def test_one_models_part_of_the_grid(fresh):
     assert rows(results, "experiments")[0]["n_runs"] == 180 and len(runner.pending()) == 177
     with pytest.raises(ValueError, match="not one of"):
         runner.run(only_model="haiku")
+
+
+def test_no_run_starts_after_the_session_is_over(fresh):
+    """A borrowed computer is there for some hours only: the rest stays to do, nothing is spoiled."""
+    stack, results = fresh
+    runner, said = make_runner(stack, results), []
+    assert runner.run(progress=said.append, stop_after_s=0) == {"skipped": 90}
+    assert len(said) == 1 and len(runner.pending()) == 90 and not rows(results, "runs")
+    assert runner.run(limit=2, progress=said.append, stop_after_s=600) == {"finished": 2}
+    runner.run(limit=1, progress=said.append)                 # and without a limit, as before
+    assert len(rows(results, "runs")) == 3

@@ -6,7 +6,7 @@ Agentic Chaos Crash Test is an asynchronous reverse-proxy fuzzing engine designe
 
 - Phases 1-2 (the proxy and its five chaos strategies, configured by `chaos.yaml`): complete and unchanged; the sections below describe them.
 - The old Phase 3 placeholders (DAG tracking, the first resilience score) were removed. Their replacement is the research study below, whose measures (outcome classes, harm, loops, waste and RS v2) are in `study/measures.py` and `study/rs.py`.
-- Research study (branch `research-build`): checkpoints 0-14 are built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score, 1,950 runs) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. The real runs need two AI models that pass the entry test, and the OSF registration.
+- Research study (branch `research-build`): checkpoints 0-14 are built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score, 1,950 runs) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. The real runs need two AI models that pass the entry test (next step, on Kaggle), and the OSF registration.
 - Dashboard (`dashboard/`): a local web page over the results files, with the project's state, a live demo, the scores, every run step by step, and the entry tests.
 
 ## Research study
@@ -20,6 +20,8 @@ python -m venv .venv                      # Python 3.11
 .venv\Scripts\python -m pip install -r requirements.lock
 .venv\Scripts\python -m pytest -q -p no:cacheprovider      # about 7 minutes, offline
 ```
+
+The tests also pass on Linux (Python 3.11), which Kaggle uses.
 
 ### Dashboard
 
@@ -54,6 +56,7 @@ It finds every `results.db` under `data/` and opens them read-only, so it can ne
 | `study/measures.py` | Baselines, per-run measures and the consistency checks |
 | `study/demo.py`, `scripts/rehearse.py` | The double-order demo; the whole plan with scripted models in place of the AI |
 | `scripts/import_results.py`, `scripts/merge_results.py` | Results from other computers: an entry test, or parts of one experiment |
+| `scripts/make_kaggle_kit.py`, `scripts/kaggle_run.py` | One notebook with the whole project in it; what it does on Kaggle: the models, the entry test and its rule, the later stages |
 | `dashboard/` | The local dashboard |
 | `study/rs.py`, `study/report.py` | RS v2 summaries with the robustness check; the report tables and the pilot's go/no-go rule |
 
@@ -69,6 +72,14 @@ python -m study.report --experiment pilot            # data/reports/pilot.md and
 ```
 
 For the combined plan, the kinds are `qualify` (entry test, 90 runs a model), `trial` (210 runs on one model, kept out of the results) and `crash-test` (780 runs a model, both before-and-after tests included). With `--only-model` one computer does one model's part; `scripts/merge_results.py` joins the parts and refuses any that were made differently.
+
+#### On Kaggle's free GPUs
+
+```bash
+python scripts/make_kaggle_kit.py        # writes ..\ACCT-kaggle.ipynb; refuses while files are not in git
+```
+
+Import the notebook on Kaggle, choose the accelerator GPU T4 x2, switch Internet on, and use Save Version, Save & Run All. It serves the models with a pinned version of Ollama, does one stage (`entry`, then `trial` and `crash-test`) and leaves `acct-results.zip` as its output. The candidates, their order and the rule (the first two that pass) are fixed in `scripts/kaggle_run.py` and `models.yaml`. A stage longer than one session goes on from the output of the last one, added as an input. No API key is used anywhere.
 
 The runner can be stopped and restarted: it skips finished runs and refuses to resume if the settings changed. The sweep and the ablations take the main study's baselines: `python -m study.measures --experiment sweep --baselines-from main`. Everything is written under `data/` (git-ignored): `results.db`, and one folder per experiment with each run's CRM database and the service logs.
 

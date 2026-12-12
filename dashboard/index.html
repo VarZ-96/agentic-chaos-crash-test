@@ -313,7 +313,6 @@ function honesty(x){
 async function pageProject(){
   const p = await api("/api/project"), rehearsed = store.sources.filter(x=>x.scripted&&x.kind==="crash-test").reduce((n,x)=>n+x.done,0);
   const done = p.plan.reduce((n,x)=>n+x.done,0), planned = p.plan.reduce((n,x)=>n+x.planned,0);
-  const key = p.mistral.key ? "Your Mistral key is set on this computer." : "No Mistral key is set on this computer yet.";
   return [
     h("div",{class:"lead"}, h("h1",{}, done ? "The crash test is built, and real runs are coming in." : "The crash test is built. No real AI has been through it yet."),
       h("p",{}, "It breaks an AI agent’s tools on purpose, checks in the database what the agent really did, and gives it a score.")),
@@ -323,7 +322,7 @@ async function pageProject(){
       h("section",{class:"panel"}, h("header",{}, h("h2",{},"Built and working")),
         h("ul",{class:"list"}, p.built.map(x => h("li",{}, ico("good"), h("div",{}, h("b",{},x.name), h("p",{class:"small muted"},x.what)))))),
       h("section",{class:"panel"}, h("header",{}, h("h2",{},"Still needed, in this order")),
-        h("ul",{class:"list"}, p.needed.map(x => h("li",{}, h("span",{class:"box","aria-hidden":"true"}), h("div",{}, h("b",{},x.name), h("span",{class:"who"},x.who), h("p",{class:"small muted"},x.what), x.shows==="mistral key"?h("p",{class:"small"},key):null)))))),
+        h("ul",{class:"list"}, p.needed.map(x => h("li",{}, h("span",{class:"box","aria-hidden":"true"}), h("div",{}, h("b",{},x.name), h("span",{class:"who"},x.who), h("p",{class:"small muted"},x.what))))))),
     h("section",{class:"panel"}, h("header",{}, h("h2",{},"The real runs"), h("p",{class:"muted"}, "Counted from the results files. Scripted runs are not counted.")),
       p.plan.map(x => h("div",{class:"meter"}, h("span",{},x.name), h("div",{class:"track"}, h("div",{class:"fill",style:`width:${x.done/x.planned*100}%`})), h("span",{class:"v"}, `${count(x.done)} / ${count(x.planned)}`)))),
     h("p",{class:"small muted"}, `List kept by hand, last changed ${p.as_of} (dashboard/status.yaml).`)];

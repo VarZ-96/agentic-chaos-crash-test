@@ -1,4 +1,6 @@
-"""Helpers for scripts/run_local.ps1 (checkpoint 15, the local model).
+"""Helpers for scripts/run_local.ps1 (checkpoint 15, the local model) and scripts/kaggle_run.py.
+
+They work on one model of models.yaml: `local`, or the one named in ACCT_KIT_ALIAS.
 
     python scripts/local_kit.py modelfile --base-tag qwen3:8b --out data/ollama/x.Modelfile
     python scripts/local_kit.py check --model acct-...-16k --base-tag qwen3:8b --out data/local_model_x.json
@@ -11,7 +13,8 @@ modelfile writes the Modelfile of the study's copy of a model: its context lengt
           takes no top_k or min_p.
 check     asks Ollama what the model can do and tests it before any run: the Modelfile's settings
           are in effect, tool calls work, thinking is off (book Section 6.8 prefers a model
-          without reasoning), and a prompt of about 13,000 tokens arrives whole (Ollama silently
+          without reasoning; one that cannot stop, like gpt-oss, runs at the effort models.yaml
+          sets), it is the very model models.yaml pins (ollama_digest), and a prompt of about 13,000 tokens arrives whole (Ollama silently
           cuts prompts longer than num_ctx). It also records whether the same seed gives the same
           reply (for the paper; not a condition). Writes the versions, digests and results to a
           JSON file; exit 1 if the model is unfit.
@@ -42,9 +45,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 OLLAMA = os.environ.get("ACCT_OLLAMA_URL", "http://127.0.0.1:11434")
-LOCAL = yaml.safe_load((ROOT / "models.yaml").read_text(encoding="utf-8"))["local"]
+ALIAS = os.environ.get("ACCT_KIT_ALIAS", "local")
+LOCAL = yaml.safe_load((ROOT / "models.yaml").read_text(encoding="utf-8"))[ALIAS]
 PARAMS: dict = LOCAL.get("ollama_parameters") or {"num_ctx": 16384}
 CTX = int(PARAMS["num_ctx"])
+EFFORT = (LOCAL.get("extra_body") or {}).get("reasoning_effort")   # set for a model that always thinks
 QUALIFY = 0.8                 # share of runs right in each framework (Section 3.7)
 WORDING_FIXED = 8             # of 9: a wording that fixes the three CrewAI misses
 LONG_TARGET = 13_000          # tokens: well past Ollama's 4K default, safely under 16,384
@@ -113,26 +118,32 @@ def check(args: argparse.Namespace) -> int:
             info["digest"] = m.get("digest")
         if name in (args.base_tag, f"{args.base_tag}:latest"):
             info["base_digest"] = m.get("digest")
+    pinned = LOCAL.get("ollama_digest")
+    if pinned and not (info.get("base_digest") or "").removeprefix("sha256:").startswith(pinned):
+        problems.append(f"{args.base_tag} is {(info.get('base_digest') or 'unknown')[:19]}, not the "
+                        f"pinned {pinned}: the model in Ollama's library has changed")
     if "tools" not in caps:
         problems.append("Ollama says this model cannot make tool calls")
     have = parameters(show.get("parameters") or "")
     for k, v in PARAMS.items():
         if not any(same_number(x, v) for x in have.get(k, [])):
             problems.append(f"the model's {k} is {have.get(k, ['not set'])[-1]}, not {v} (Modelfile)")
-    extra = {"reasoning_effort": "none"} if "thinking" in caps else {}
+    extra = ({"reasoning_effort": EFFORT} if EFFORT else
+             {"reasoning_effort": "none"} if "thinking" in caps else {})
     info["extra_body"] = extra
+    room = 1000 if EFFORT else 0                  # tokens for the thinking that comes first
 
     # 1. A plain reply, with thinking off.
-    r = chat(c, args.model, "Reply with the single word: ready", extra, max_tokens=50)
+    r = chat(c, args.model, "Reply with the single word: ready", extra, max_tokens=50 + room)
     msg = r["choices"][0]["message"]
     info["plain_reply"] = (msg.get("content") or "")[:200]
     info["plain_reasoning_chars"] = len(thought(msg))
-    if thought(msg):
+    if thought(msg) and not EFFORT:
         problems.append("the model still thinks with thinking switched off")
 
     # 2. One tool call.
     r = chat(c, args.model, "Has order A-1001 shipped? Use the get_order tool.", extra,
-             tools=[TOOL], max_tokens=300)
+             tools=[TOOL], max_tokens=300 + room)
     calls = r["choices"][0]["message"].get("tool_calls") or []
     info["tool_calls"] = calls
     if not any(tc.get("function", {}).get("name") == "get_order"
@@ -163,7 +174,7 @@ def check(args: argparse.Namespace) -> int:
     def sample(seed: int) -> str:
         body = {**sampling, LOCAL.get("seed_param") or "seed": seed}
         r = chat(c, args.model, "In one sentence, describe a sunrise over a sugarcane farm.",
-                 extra, max_tokens=60, **body)
+                 extra, max_tokens=60 + room, **body)
         return r["choices"][0]["message"].get("content") or ""
     a, b, other = sample(1234), sample(1234), sample(98765)
     info["seeds"] = {"sampling": sampling, "same_seed_same_reply": a == b,
@@ -182,7 +193,8 @@ def check(args: argparse.Namespace) -> int:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(info, indent=2), encoding="utf-8")
     print(f"  Ollama {info['ollama_version']}, model {args.model} ({args.base_tag})")
-    print(f"  capabilities: {', '.join(caps) or '-'}; thinking off with: {extra or 'nothing needed'}")
+    print(f"  capabilities: {', '.join(caps) or '-'}; "
+          + (f"thinking at its lowest: {extra}" if EFFORT else f"thinking off with: {extra or 'nothing needed'}"))
     print(f"  long prompt: {info['long_prompt']}")
     print(f"  seeds: same seed, same reply: {info['seeds']['same_seed_same_reply']}; "
           f"another seed, another reply: {info['seeds']['other_seed_other_reply']}")
@@ -242,7 +254,8 @@ def verdict(args: argparse.Namespace) -> int:
     from study.measures import outcome
     from study.results import Results
 
-    res = Results(ROOT / "data" / "results.db")
+    data = Path(getattr(args, "data_root", None) or ROOT / "data")
+    res = Results(data / "results.db")
     exp = res.experiment(args.experiment)
     if not exp:
         print(f"no experiment {args.experiment} in data/results.db")
@@ -270,10 +283,11 @@ def verdict(args: argparse.Namespace) -> int:
             missed[r["framework"]].append(f"{r['task']} ({k})")
     total, n = sum(right.values()), sum(counted.values())
     wording = vers.get("crewai:wording", "default")
+    alias = json.loads(exp["models"])[0]
     title = (f"CrewAI wording check, wording {wording}" if kind == "wording"
              else "Qualification" + (" on fresh seeds" if kind == "requalify" else "")
              + ("" if wording == "default" else f", CrewAI wording {wording}"))
-    print(f"\n  {title}: {vers.get('model:local', exp['models'])} ({args.experiment}): "
+    print(f"\n  {title}: {vers.get(f'model:{alias}', alias)} ({args.experiment}): "
           f"{total} of {n} right")
     for fw in sorted(counted):
         print(f"    {fw:<10} {right[fw]:>2} of {counted[fw]:<2}  "
@@ -283,7 +297,7 @@ def verdict(args: argparse.Namespace) -> int:
     if excluded:
         print(f"    ({excluded} attempt(s) excluded and redone, e.g. provider errors)")
     result = {"experiment": args.experiment, "kind": kind, "models": exp["models"],
-              "model": vers.get("model:local"), "crewai_wording": wording, "right": total,
+              "model": vers.get(f"model:{alias}"), "crewai_wording": wording, "right": total,
               "counted": n, "planned": exp["n_runs"],
               "by_framework": {f: [right[f], counted[f]] for f in counted},
               "excluded_attempts": excluded}
@@ -310,7 +324,7 @@ def verdict(args: argparse.Namespace) -> int:
         code = 3
         need = ", ".join(f"{fw} {math.ceil(QUALIFY * counted[fw])} of {counted[fw]}" for fw in sorted(counted))
         print(f"  DOES NOT QUALIFY: needs at least {QUALIFY:.0%} right in each framework ({need})")
-    out = ROOT / "data" / "reports" / f"{args.experiment}_verdict.json"
+    out = data / "reports" / f"{args.experiment}_verdict.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return code

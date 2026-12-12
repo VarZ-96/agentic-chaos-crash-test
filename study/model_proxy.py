@@ -266,7 +266,7 @@ def create_app(models: dict[str, Any] | None = None, data_dir: str | Path | None
             pt, window = fields["prompt_tokens"], cfg.get("context_window")
             if pt is not None and window and pt >= 0.98 * window:
                 flag = "context_full"               # Ollama silently cuts longer prompts
-            elif pt is not None and alias == "local" and pt < 0.5 * expected:
+            elif pt is not None and cfg.get("ollama_parameters") and pt < 0.5 * expected:
                 flag = "prompt_shorter_than_expected"
             if refusals:
                 flag = "; ".join(filter(None, (flag, f"provider_retries={refusals}")))

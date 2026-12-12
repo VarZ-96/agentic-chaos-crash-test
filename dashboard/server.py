@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sqlite3
 import subprocess
@@ -74,9 +73,13 @@ def model_name(pinned: str) -> str:
         return scripted[pinned]
     if pinned.startswith("fake"):
         return "Scripted: " + pinned.partition(":")[2]
-    m = re.search(r"qwen(\d)[:-](\d+)b(?:.*?q(\d))?", pinned, re.I)
+    m = re.search(r"(qwen|ministral-)(\d)[:-](\d+)b(?:.*?q(\d))?", pinned, re.I)
     if m:
-        return f"Qwen{m[1]} {m[2]}B" + (f" (Q{m[3]})" if m[3] else "")
+        name = "Qwen" if m[1].lower() == "qwen" else "Ministral "
+        return f"{name}{m[2]} {m[3]}B" + (f" (Q{m[4]})" if m[4] else "")
+    m = re.search(r"gpt-oss[:-](\d+)b", pinned, re.I)
+    if m:
+        return f"gpt-oss {m[1]}B"
     return pinned
 
 
@@ -269,10 +272,7 @@ def progress(library: Library) -> list[dict[str, Any]]:
 
 def project(library: Library) -> dict[str, Any]:
     state = yaml.safe_load((HERE / "status.yaml").read_text(encoding="utf-8"))
-    models = yaml.safe_load((ROOT / "models.yaml").read_text(encoding="utf-8"))
-    return {**state, "plan": progress(library),
-            "mistral": {"key": bool(os.environ.get("MISTRAL_API_KEY")),    # only whether it is set
-                        "model": (models.get("mistral") or {}).get("model")}}
+    return {**state, "plan": progress(library)}
 
 
 # -- the demo -------------------------------------------------------------------------------------------

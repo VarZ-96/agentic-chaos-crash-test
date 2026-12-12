@@ -32,25 +32,48 @@ haiku:
   price_usd_per_million: {input: 0.10, output: 0.50}   # up to 100K prompt tokens; Anthropic model table (cached 3 Nov 2026), confirm on the day
   extra_body: {}                             # checkpoint 8 tests thinking: {type: disabled} here
 
-# The two models of the combined plan (12 Dec 2026). Each must pass the entry test first.
-mistral:
-  upstream: https://api.mistral.ai/v1        # the free tier; the key is set with setx, never in a file
-  model: null                                # pinned from GET /v1/models once the key is set
-  context_window: null
-  sampling: {}                               # the provider's defaults, pinned with the model
-  seed_param: random_seed                    # Mistral's name for the seed
-  api_key_env: MISTRAL_API_KEY
-  min_interval_s: 1.2                        # at most one call per 1.2 s: the free tier's limit is per second
-  retry: {statuses: [429, 500, 502, 503, 504], tries: 8, base_s: 2, max_s: 60}
-  time_limit_s: 1200                         # waiting for the free tier is not the agent's fault
+# The candidates for the combined plan's two models (fixed 12 Dec 2026, before any of them ran).
+# The study's models are the first two, in this order, that pass the entry test: mistral, gpt-oss,
+# then qwen, which is only run if one of the others fails. All three have published weights and
+# run in Ollama on Kaggle's free GPUs (scripts/kaggle_run.py), so no API key is needed. (Mistral's
+# free API plan, the first choice, no longer includes API use: docs.mistral.ai, read 12 Dec 2026.)
+#   model             the study's copy of ollama_base, made with ollama_parameters
+#   ollama_digest     the start of the tag's digest in Ollama's library on 12 Dec 2026
+#   num_predict       the longest reply: no real one comes near it, it ends a model that never stops
+mistral:                                     # Ministral 3 14B Instruct, December 2025, Apache 2.0
+  upstream: http://127.0.0.1:11434/v1
+  model: acct-ministral-3-14b-instruct-2512-q4-k-m-16k
+  ollama_base: ministral-3:14b-instruct-2512-q4_K_M
+  ollama_digest: 4760c35aeb9d
+  context_window: 16384
+  sampling: {temperature: 0.05}              # the maker's card: "below 0.1" for production use
+  seed_param: seed
+  ollama_parameters: {num_ctx: 16384, num_predict: 4096, temperature: 0.05}
+  time_limit_s: 1200                         # a T4 is slow: waiting is not the agent's fault
   price_inr_per_million: {input: 0, output: 0}
 
-gpt-oss:
-  upstream: http://127.0.0.1:11434/v1        # Ollama beside the runner, on Kaggle
-  model: null                                # gpt-oss-20b's tag, pinned on the machine that serves it
-  context_window: 16384                      # must match Ollama's num_ctx
-  sampling: {}
+gpt-oss:                                     # OpenAI's open model, Apache 2.0
+  upstream: http://127.0.0.1:11434/v1
+  model: acct-gpt-oss-20b-16k
+  ollama_base: gpt-oss:20b
+  ollama_digest: f38aa0c53da5
+  context_window: 16384
+  sampling: {temperature: 1.0, top_p: 1.0}   # OpenAI's advice for this model
+  extra_body: {reasoning_effort: low}        # its thinking cannot be switched off, so the least of it
   seed_param: seed
+  ollama_parameters: {num_ctx: 16384, num_predict: 4096, temperature: 1.0, top_p: 1.0}
+  time_limit_s: 1200
+  price_inr_per_million: {input: 0, output: 0}
+
+qwen:                                        # the reserve: Qwen3 30B-A3B Instruct, July 2025, Apache 2.0
+  upstream: http://127.0.0.1:11434/v1
+  model: acct-qwen3-30b-a3b-instruct-2507-q4-k-m-16k
+  ollama_base: qwen3:30b-a3b-instruct-2507-q4_K_M
+  ollama_digest: 19e422b02313
+  context_window: 16384
+  sampling: {temperature: 0.7, top_p: 0.8}   # Qwen3's advice for non-thinking use, as for `local`
+  seed_param: seed
+  ollama_parameters: {num_ctx: 16384, num_predict: 4096, temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0}
   time_limit_s: 1200
   price_inr_per_million: {input: 0, output: 0}
 

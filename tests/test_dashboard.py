@@ -153,19 +153,19 @@ def test_only_known_experiments_and_this_computer(client, demo):
     assert client.post("/api/demo").status_code == 403              # not from another site's form
 
 
-def test_the_project_page_counts_only_real_runs(client, monkeypatch):
-    monkeypatch.setenv("MISTRAL_API_KEY", "not-a-real-key")
-    r = client.get("/api/project")
-    p = r.json()
+def test_the_project_page_counts_only_real_runs(client):
+    p = client.get("/api/project").json()
     assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0), (90, 0), (210, 0), (1260, 0), (300, 0)]
     assert sum(x["planned"] for x in p["plan"]) == 1950
-    assert p["mistral"]["key"] is True and "not-a-real-key" not in r.text
     assert len(p["built"]) >= 5 and all({"name", "who", "what"} <= set(x) for x in p["needed"])
 
 
 def test_model_names():
     assert server.model_name("acct-qwen3-4b-instruct-2507-q4-k-m-16k") == "Qwen3 4B (Q4)"
     assert server.model_name("acct-qwen3-8b-16k") == "Qwen3 8B"
+    assert server.model_name("acct-ministral-3-14b-instruct-2512-q4-k-m-16k") == "Ministral 3 14B (Q4)"
+    assert server.model_name("acct-gpt-oss-20b-16k") == "gpt-oss 20B"
+    assert server.model_name("acct-qwen3-30b-a3b-instruct-2507-q4-k-m-16k") == "Qwen3 30B (Q4)"
     assert server.model_name("fake:retry") == "Scripted: tries again"
     assert server.model_name("mistral-small-2603") == "mistral-small-2603"
 

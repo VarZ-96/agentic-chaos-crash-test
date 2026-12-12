@@ -129,7 +129,7 @@ pytest-asyncio==1.5.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
-pywin32==312
+pywin32==312 ; sys_platform == "win32"
 PyYAML==6.0.4
 qdrant-client==1.14.3
 referencing==0.37.0

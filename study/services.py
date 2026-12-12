@@ -162,8 +162,12 @@ class Stack:
         # and `local` when the kit test (scripts/local_kit.py fake-local) points it there
         to_fake = [a for a, m in models.items() if isinstance(m, dict)
                    and (a.startswith("fake") or str(m.get("model") or "").split(":")[0] == "fake")]
+        upstreams = {a: fake_v1 for a in to_fake}
+        if os.environ.get("ACCT_OLLAMA_URL"):              # Ollama at another address than models.yaml's
+            upstreams |= {a: os.environ["ACCT_OLLAMA_URL"].rstrip("/") + "/v1" for a, m in models.items()
+                          if isinstance(m, dict) and m.get("ollama_parameters") and a not in to_fake}
         self.model_proxy = self._started(ServerThread(model_proxy.create_app(
-            models, self.data_dir, upstreams={a: fake_v1 for a in to_fake}
+            models, self.data_dir, upstreams=upstreams
         )).start())
 
     def model_url(self, run_id: str) -> str:

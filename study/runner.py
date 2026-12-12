@@ -162,6 +162,7 @@ class Runner:
         if crewai_wording() != "default" and any(PROFILES[s.profile].crew_wording for s in self.grid):
             raise RuntimeError("this grid sets CrewAI's wording itself: unset ACCT_CREWAI_WORDING")
         self._budget_hit = threading.Event()
+        self._stop_at: float | None = None
 
     # -- planning --------------------------------------------------------------------------
     def start(self) -> None:
@@ -203,9 +204,12 @@ class Runner:
         return len(rows) >= MAX_ATTEMPTS
 
     # -- running ---------------------------------------------------------------------------
-    def run(self, limit: int | None = None, progress=print, only_model: str | None = None) -> Counter:
+    def run(self, limit: int | None = None, progress=print, only_model: str | None = None,
+            stop_after_s: float | None = None) -> Counter:
         """Do the runs still to do: at most `limit` of them, or one model's part of the grid when
-        each model runs on a computer of its own (scripts/merge_results.py joins the parts)."""
+        each model runs on a computer of its own (scripts/merge_results.py joins the parts), or
+        for `stop_after_s`: no run starts after that, for a machine that is only lent for hours."""
+        self._stop_at = None if stop_after_s is None else time.monotonic() + stop_after_s
         if only_model is not None and only_model not in self.models:
             raise ValueError(f"{only_model!r} is not one of the experiment's models {self.models}")
         self.start()
@@ -221,6 +225,8 @@ class Runner:
             for f in as_completed(futures):
                 o = f.result()
                 tally[o.status if o.status != "done" else o.ending] += 1
+                if o.note == "time is up":
+                    continue                             # hundreds may be left: the tally says how many
                 progress(f"[{o.order_index:>4}] {o.run_id} #{o.attempt}: {o.status} {o.ending or ''} "
                          f"claim={o.claim} passed={o.passed} {o.wall_s or 0:.1f}s {o.note}".rstrip())
         if not self.pending():
@@ -232,6 +238,8 @@ class Runner:
         while True:
             if self._over_budget():
                 return Outcome(idx, spec.run_id, attempt, "skipped", note="budget reached")
+            if self._stop_at is not None and time.monotonic() >= self._stop_at:
+                return Outcome(idx, spec.run_id, attempt, "skipped", note="time is up")
             o = self.execute(idx, spec, attempt)
             if o.status == "done" or attempt >= MAX_ATTEMPTS:
                 return o
@@ -362,6 +370,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--limit", type=int, default=None, help="run at most this many now")
     ap.add_argument("--only-model", default=None, help="do only this model's part of the grid here")
+    ap.add_argument("--stop-after-min", type=float, default=None,
+                    help="start no run after this many minutes; run the same command again to go on")
     ap.add_argument("--time-limit", type=float, default=TIME_LIMIT_S)
     ap.add_argument("--data-root", default=str(ROOT / "data"))
     ap.add_argument("--dry-run", action="store_true", help="check the grid and stop")
@@ -386,7 +396,8 @@ def main(argv: list[str] | None = None) -> int:
                         experiment_id=args.experiment, kind=args.kind, models=models,
                         grid_seed=args.grid_seed, budget_inr=args.budget_inr,
                         workers=args.workers, time_limit_s=args.time_limit)
-        tally = runner.run(limit=args.limit, only_model=args.only_model)
+        tally = runner.run(limit=args.limit, only_model=args.only_model,
+                           stop_after_s=None if args.stop_after_min is None else 60 * args.stop_after_min)
     print(dict(tally))
     return 0
 

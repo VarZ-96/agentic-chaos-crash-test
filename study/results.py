@@ -110,7 +110,7 @@ def versions(models: dict[str, Any], aliases: list[str]) -> dict[str, str]:
         for line in lock.read_text(encoding="utf-8").splitlines():
             if "==" in line and not line.startswith("#"):
                 name, ver = line.split("==", 1)
-                out[f"pkg:{name.strip().lower()}"] = ver.strip()
+                out[f"pkg:{name.strip().lower()}"] = ver.split(";")[0].strip()
     for name in ("langgraph", "langchain", "crewai", "openai-agents", "mcp", "openai", "httpx"):
         try:
             out[f"installed:{name}"] = importlib.metadata.version(name)
