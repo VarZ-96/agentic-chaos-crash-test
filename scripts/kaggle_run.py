@@ -3,6 +3,7 @@
     python scripts/kaggle_run.py --stage entry
     python scripts/kaggle_run.py --stage trial --models mistral
     python scripts/kaggle_run.py --stage crash-test --models mistral,gpt-oss
+    python scripts/kaggle_run.py --stage crash-test --models mistral,gpt-oss --part gpt-oss:1
 
 The notebook made by scripts/make_kaggle_kit.py calls this; it runs on any Linux machine with an
 NVIDIA GPU. For each model it downloads the pinned tag, makes the study's copy with the settings
@@ -17,6 +18,10 @@ crash-test  the main crash test and both before-and-after tests, 780 runs a mode
 No run starts after --hours, because Kaggle ends a session after 12 hours and an unfinished
 session keeps no output. Everything is packed into acct-results.zip. To go on in a new session,
 add that session's output to the notebook (Add Input); the runs already done are not repeated.
+
+The crash test can be shared between the group's accounts with --part: a model, or a model and one
+of its three seeds. A part always holds all three frameworks on every job and condition, so the
+comparison never mixes computers. scripts/merge_results.py joins the parts.
 """
 from __future__ import annotations
 
@@ -24,6 +29,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -101,7 +107,11 @@ def start_ollama(url: str, scratch: Path, log: Path) -> subprocess.Popen | None:
         return None
     if not shutil.which("nvidia-smi") or subprocess.run(["nvidia-smi", "-L"], capture_output=True).returncode:
         raise Stop("No GPU found. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again.")
-    say(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip())
+    cards = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip()
+    say(cards)
+    log.with_name("gpu.txt").write_text(cards + "\n", encoding="utf-8")
+    if cards.count("T4") < 2:                             # the same cards for everybody, or it is not fair
+        raise Stop("This needs the GPU T4 x2. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again.")
     home = scratch / "ollama"
     program = next((p for p in sorted(home.rglob("ollama")) if p.is_file()), None) if home.exists() else None
     if program is None:
@@ -166,23 +176,24 @@ def prepare(url: str, alias: str, cfg: dict, data: Path, scratch: Path) -> bool:
 
 # -- runs ----------------------------------------------------------------------------------------
 def runs(data: Path, experiment: str, kind: str, models: list[str], only: str, seed: int, minutes: float,
-         url: str) -> None:
+         url: str, seeds: tuple[int, ...] = ()) -> None:
     done = subprocess.run([sys.executable, "-m", "study.runner", "--experiment", experiment, "--kind", kind,
                            "--models", ",".join(models), "--only-model", only, "--grid-seed", str(seed),
-                           "--data-root", str(data), "--stop-after-min", f"{minutes:.1f}"],
+                           "--data-root", str(data), "--stop-after-min", f"{minutes:.1f}",
+                           "--only-seeds", ",".join(map(str, seeds))],
                           cwd=ROOT, env={**os.environ, "ACCT_OLLAMA_URL": url})
     if done.returncode:
         raise Stop(f"The runner stopped with an error (code {done.returncode}). Nothing is lost; see the log above.")
 
 
-def counted(data: Path, experiment: str, model: str) -> int:
+def counted(data: Path, experiment: str, model: str, seeds: tuple[int, ...] = ()) -> int:
     from study.results import Results
 
     if not (data / "results.db").exists():
         return 0
-    return Results(data / "results.db").query(
-        "SELECT COUNT(DISTINCT run_id) AS n FROM runs WHERE experiment_id = ? AND model = ? AND excluded = 0",
-        (experiment, model))[0]["n"]
+    return sum(not seeds or r["seed"] in seeds for r in Results(data / "results.db").query(
+        "SELECT DISTINCT run_id, seed FROM runs WHERE experiment_id = ? AND model = ? AND excluded = 0",
+        (experiment, model)))
 
 
 def judge(data: Path, alias: str) -> dict:
@@ -232,21 +243,39 @@ def entry(url: str, cfgs: dict, data: Path, scratch: Path, left) -> list[str]:
     return lines
 
 
-def stage_runs(stage: str, models: list[str], url: str, cfgs: dict, data: Path, scratch: Path, left) -> list[str]:
+def shares(part: str, stage: str, models: list[str]) -> dict[str, tuple[int, ...]]:
+    """What this account does: {model: seeds}, no seeds meaning all. "" is everything;
+    "mistral:1,mistral:2" is the first two of the three tries with Mistral's model."""
+    if not part.strip():
+        return {m: () for m in models}
+    if stage != "crash-test":
+        raise Stop("Only the crash test is shared between accounts: leave PART empty.")
+    out: dict[str, set[int]] = {}
+    for piece in part.split(","):
+        alias, _, seed = piece.strip().partition(":")
+        if alias not in models or seed not in ("", "1", "2", "3"):
+            raise Stop(f"PART {piece.strip()!r} is not known. Use a model from MODELS, or one with a try, like mistral:1")
+        out.setdefault(alias, set()).update({int(seed)} if seed else {1, 2, 3})
+    return {m: tuple(sorted(s)) for m, s in out.items()}
+
+
+def stage_runs(stage: str, models: list[str], url: str, cfgs: dict, data: Path, scratch: Path, left,
+               part: str = "") -> list[str]:
     from study.grids import expand
 
     if stage == "trial" and len(models) != 1:
         raise Stop("The trial run uses one model: set MODELS to its name.")
     lines, missing = [], 0
-    for alias in models:
-        want = sum(s.model == alias for s in expand(stage, models))
-        if counted(data, stage, alias) < want and left() > 0:
+    for alias, seeds in shares(part, stage, models).items():
+        want = sum(s.model == alias and (not seeds or s.seed in seeds) for s in expand(stage, models))
+        if counted(data, stage, alias, seeds) < want and left() > 0:
             if not prepare(url, alias, cfgs[alias], data, scratch):
                 raise Stop(f"{alias} failed the check; see models/{alias}.json in the results.")
-            runs(data, stage, stage, models, alias, GRID_SEED[stage], left(), url)
-        n = counted(data, stage, alias)
+            runs(data, stage, stage, models, alias, GRID_SEED[stage], left(), url, seeds)
+        n = counted(data, stage, alias, seeds)
         missing += want - n
-        lines.append(f"{alias}: {n} of {want} runs done")
+        tries = f", tries {' and '.join(map(str, seeds))}" if part else ""
+        lines.append(f"{alias}{tries}: {n} of {want} runs done")
     return [*lines, "", "FINISHED." if not missing else
             "NOT FINISHED: add this output to the notebook (Add Input) and run it again."]
 
@@ -255,7 +284,7 @@ def stage_runs(stage: str, models: list[str], url: str, cfgs: dict, data: Path, 
 def restore(inputs: Path, data: Path) -> None:
     """Goes on from the newest acct-results.zip among the notebook's inputs, if there is one."""
     found = []
-    for z in inputs.rglob(RESULTS) if inputs.exists() else []:
+    for z in inputs.rglob(RESULTS.replace(".zip", "*.zip")) if inputs.exists() else []:
         with zipfile.ZipFile(z) as f:
             found.append((json.loads(f.read("packed.json"))["at"], z))
     if not found or (data / "results.db").exists():
@@ -282,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", required=True, choices=list(GRID_SEED))
     ap.add_argument("--models", default="", help="for trial and crash-test: the models that passed")
+    ap.add_argument("--part", default="", help="for a shared crash test: this account's part, e.g. mistral:1,mistral:2")
     ap.add_argument("--hours", type=float, default=10.5, help="no run starts after this")
     ap.add_argument("--ollama", default="http://127.0.0.1:11434")
     ap.add_argument("--scratch", type=Path, default=Path("/kaggle/temp/acct"))
@@ -295,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
 
     cfgs = yaml.safe_load((ROOT / "models.yaml").read_text(encoding="utf-8"))
     models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if args.part.strip() and args.out.name == RESULTS:       # every part gets a file name of its own
+        args.out = args.out.with_name(f"acct-results-{re.sub('[^a-z0-9]+', '-', args.part.lower()).strip('-')}.zip")
     data = args.scratch / "data"
     data.mkdir(parents=True, exist_ok=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -302,12 +334,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.stage != "entry" and (not models or any(m not in CANDIDATES for m in models)):
             raise Stop(f"Set MODELS to the models that passed the entry test, from: {', '.join(CANDIDATES)}")
+        shares(args.part, args.stage, models)                # a wrong part is refused before any download
         restore(args.inputs, data)
         proc = start_ollama(args.ollama, args.scratch, data / "ollama.log")
         if args.stage == "entry":
             lines = entry(args.ollama, cfgs, data, args.scratch, left)
         else:
-            lines = stage_runs(args.stage, models, args.ollama, cfgs, data, args.scratch, left)
+            lines = stage_runs(args.stage, models, args.ollama, cfgs, data, args.scratch, left, args.part)
     except Stop as exc:
         lines, code = [f"STOPPED: {exc}"], 1
     finally:

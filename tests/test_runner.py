@@ -337,6 +337,10 @@ def test_one_models_part_of_the_grid(fresh):
     assert rows(results, "experiments")[0]["n_runs"] == 180 and len(runner.pending()) == 177
     with pytest.raises(ValueError, match="not one of"):
         runner.run(only_model="haiku")
+    runner.run(limit=2, progress=lambda *_: None, only_model="fake-cycle", only_seeds=[2])
+    assert [(r["model"], r["seed"]) for r in rows(results, "runs")][3:] == [("fake-cycle", 2)] * 2
+    with pytest.raises(ValueError, match="the grid has"):
+        runner.run(only_seeds=[2, 9])
 
 
 def test_no_run_starts_after_the_session_is_over(fresh):

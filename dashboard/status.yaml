@@ -1,7 +1,7 @@
 # What the dashboard's first page says about the project. Kept by hand: change a line when the
 # thing it describes changes. The run counts beside it are read from the results files.
 as_of: 12 December 2026
-tests: 444                      # filled in after each full test run
+tests: 461                      # filled in after each full test run
 spent: "₹0"
 
 built:

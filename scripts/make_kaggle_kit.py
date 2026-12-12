@@ -3,6 +3,11 @@ study on Kaggle's free GPUs (scripts/kaggle_run.py). The user only imports it, s
 and Internet on, and presses Save Version.
 
     python scripts/make_kaggle_kit.py [--out ..\\ACCT-kaggle.ipynb]
+    python scripts/make_kaggle_kit.py --stage crash-test --models mistral,gpt-oss --accounts 4
+
+The second form shares the main crash test between the accounts of the group: one notebook for
+each person, in a folder of its own. All of them hold the same copy of the code, because results
+made with different copies are not joined.
 
 The code goes in as a compressed copy of the files git knows, with MANIFEST.txt naming the commit
 and a SHA-256 for every file, so every result can be tied to the exact code. It refuses to build
@@ -41,9 +46,11 @@ If the summary at the end says NOT FINISHED: press *Add Input*, pick this notebo
 and save and run it again. It goes on where it stopped.
 """
 SETTINGS = '''\
-STAGE = "entry"      # entry = the entry test; later: trial, crash-test
-MODELS = ""          # only for the later stages: the models that passed, e.g. "mistral,gpt-oss"
+STAGE = "{stage}"      # entry = the entry test; later: trial, crash-test
+MODELS = "{models}"          # only for the later stages: the models that passed, e.g. "mistral,gpt-oss"
+PART = "{part}"            # only when several accounts share the crash test, e.g. "mistral:1"
 '''
+TRIES = (1, 2, 3)     # the crash test's seeds: the smallest parts are one model with one of them
 RUN = '''\
 import base64, io, os, pathlib, shutil, subprocess, sys, tarfile
 
@@ -68,7 +75,7 @@ if not PY.exists():
     sh(*UV, "venv", "-q", "--python", "3.11", SCRATCH / "venv", tries=3)
 sh(*UV, "pip", "install", "-q", "--python", PY, "-r", CODE / "requirements.lock", tries=5)
 
-args = [PY, "-u", CODE / "scripts" / "kaggle_run.py", "--stage", STAGE, "--models", MODELS,
+args = [PY, "-u", CODE / "scripts" / "kaggle_run.py", "--stage", STAGE, "--models", MODELS, "--part", PART,
         *os.environ.get("ACCT_ARGS", "").split()]
 subprocess.run([str(a) for a in args], cwd=CODE)
 '''
@@ -101,13 +108,25 @@ def kit() -> tuple[bytes, str, int]:
     return buf.getvalue(), head + (" with changes" if dirty else ""), len(files)
 
 
-def notebook(code: bytes) -> dict:
+def split(models: list[str], accounts: int) -> list[str]:
+    """The crash test in parts of nearly the same size, one for each account."""
+    units = [f"{m}:{t}" for m in models for t in TRIES]
+    if not 1 <= accounts <= len(units):
+        raise ValueError(f"the crash test on {len(models)} model(s) can be shared between 1 to {len(units)} accounts")
+    cut = [k * len(units) // accounts for k in range(accounts + 1)]
+    return [",".join(units[a:b]) for a, b in zip(cut, cut[1:])]
+
+
+def notebook(code: bytes, stage: str = "entry", models: str = "", part: str = "", title: str = "") -> dict:
     def cell(kind: str, text: str) -> dict:
         extra = {} if kind == "markdown" else {"execution_count": None, "outputs": []}
         return {"cell_type": kind, "metadata": {}, "source": text.splitlines(keepends=True), **extra}
 
     packed = "\n".join(textwrap.wrap(base64.b64encode(code).decode("ascii"), 160))
-    return {"cells": [cell("markdown", INTRO), cell("code", SETTINGS),
+    intro = INTRO.replace("runs on Kaggle", f"runs on Kaggle, {title}", 1) if title else INTRO
+    if part:
+        intro = intro.replace("**acct-results.zip**", "the **acct-results-...zip** file")
+    return {"cells": [cell("markdown", intro), cell("code", SETTINGS.format(stage=stage, models=models, part=part)),
                       cell("code", "# The project's code, compressed. Nothing to change here.\n"
                                    f'KIT = """\n{packed}\n"""\n'),
                       cell("code", RUN)],
@@ -121,17 +140,36 @@ def notebook(code: bytes) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=ROOT.parent / "ACCT-kaggle.ipynb")
+    ap.add_argument("--out", type=Path, default=ROOT.parent / "ACCT-kaggle.ipynb",
+                    help="the notebook; with --accounts, the folder for the notebooks is made beside it")
+    ap.add_argument("--stage", default="entry", choices=["entry", "trial", "crash-test"])
+    ap.add_argument("--models", default="", help="for trial and crash-test: the models that passed")
+    ap.add_argument("--accounts", type=int, default=1, help="share the crash test between so many accounts")
     ap.add_argument("--allow-changes", action="store_true", help="for tests: files not yet in git are used as they are")
     args = ap.parse_args(argv)
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if (args.stage == "entry") == bool(models):
+        ap.error("--models goes with --stage trial or crash-test, and they need it")
+    if args.accounts > 1 and args.stage != "crash-test":
+        ap.error("only the crash test is shared between accounts")
     code, commit, n = kit()
     if commit.endswith("changes") and not args.allow_changes:
         print("Not built: there are changes that are not in git. Commit them first, so that the "
               "results can be tied to a commit.")
         return 1
-    text = json.dumps(notebook(code), indent=1)
-    args.out.write_bytes(text.encode("utf-8"))
-    print(f"{args.out}: {n} files from {commit[:12]}, {len(text) / 1e3:.0f} KB")
+    if args.accounts == 1:
+        todo = [(args.out, "", "")]
+    else:
+        folder = args.out.parent / "ACCT-main-test"
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("ACCT-main-test-*.ipynb"):     # another split or other code: not to be mixed
+            old.unlink()
+        todo = [(folder / f"ACCT-main-test-{i}-of-{args.accounts}.ipynb", part, f"part {i} of {args.accounts}")
+                for i, part in enumerate(split(models, args.accounts), 1)]
+    for out, part, title in todo:                       # one copy of the code for all: see above
+        text = json.dumps(notebook(code, args.stage, ",".join(models), part, title), indent=1)
+        out.write_bytes(text.encode("utf-8"))
+        print(f"{out}: {part or args.stage}, {n} files from {commit[:12]}, {len(text) / 1e3:.0f} KB")
     return 0
 
 

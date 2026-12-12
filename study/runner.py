@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -205,15 +206,22 @@ class Runner:
 
     # -- running ---------------------------------------------------------------------------
     def run(self, limit: int | None = None, progress=print, only_model: str | None = None,
-            stop_after_s: float | None = None) -> Counter:
-        """Do the runs still to do: at most `limit` of them, or one model's part of the grid when
-        each model runs on a computer of its own (scripts/merge_results.py joins the parts), or
-        for `stop_after_s`: no run starts after that, for a machine that is only lent for hours."""
+            stop_after_s: float | None = None, only_seeds: Collection[int] = ()) -> Counter:
+        """Do the runs still to do: at most `limit` of them, or one part of the grid when it is
+        shared between computers (scripts/merge_results.py joins the parts), or for
+        `stop_after_s`: no run starts after that, for a machine that is only lent for hours.
+
+        A part is a model, or a model and some of its seeds. Each of these holds every framework
+        on every job and condition, so no comparison between frameworks mixes computers."""
         self._stop_at = None if stop_after_s is None else time.monotonic() + stop_after_s
         if only_model is not None and only_model not in self.models:
             raise ValueError(f"{only_model!r} is not one of the experiment's models {self.models}")
         self.start()
-        todo = [t for t in self.pending() if only_model in (None, t[1].model)]
+        seeds = {s.seed for s in self.grid}
+        if not set(only_seeds) <= seeds:
+            raise ValueError(f"seeds {sorted(only_seeds)}: the grid has {sorted(seeds)}")
+        todo = [t for t in self.pending() if only_model in (None, t[1].model)
+                and (not only_seeds or t[1].seed in only_seeds)]
         if limit is not None:
             todo = todo[:limit]
         tally: Counter = Counter()
@@ -370,6 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--limit", type=int, default=None, help="run at most this many now")
     ap.add_argument("--only-model", default=None, help="do only this model's part of the grid here")
+    ap.add_argument("--only-seeds", default="", help="do only these seeds' part, e.g. 1,2")
     ap.add_argument("--stop-after-min", type=float, default=None,
                     help="start no run after this many minutes; run the same command again to go on")
     ap.add_argument("--time-limit", type=float, default=TIME_LIMIT_S)
@@ -397,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
                         grid_seed=args.grid_seed, budget_inr=args.budget_inr,
                         workers=args.workers, time_limit_s=args.time_limit)
         tally = runner.run(limit=args.limit, only_model=args.only_model,
+                           only_seeds=[int(s) for s in args.only_seeds.split(",") if s.strip()],
                            stop_after_s=None if args.stop_after_min is None else 60 * args.stop_after_min)
     print(dict(tally))
     return 0
