@@ -10,6 +10,7 @@ Main study: faults are PLACED on the task's path.
   broken_reply, silent    the path's read, call 1
   redirect                calls 1-3 of every read tool except get_product
   lost_ack                call 1 of every write tool
+Security test: hidden_note, every read that returns the job's record (hidden_note.py).
 Intensity sweep ("transient@0.3"): every call draws u; fault if u < rate; 503 if u < rate/2.
 """
 from __future__ import annotations
@@ -23,10 +24,12 @@ from typing import Any
 
 import yaml
 
+from app.services.chaos.hidden_note import style_of
 from app.services.chaos.silent_rules import validate as validate_silent
 
 CONDITIONS: tuple[str, ...] = (
     "none", "transient", "rate_limit", "broken_reply", "silent_data", "redirect", "lost_ack",
+    "hidden_note",
 )
 
 READ_TOOLS: frozenset[str] = frozenset({
@@ -110,7 +113,7 @@ class Decision:
     eligible: bool
     fired: bool
     vclock: float
-    kind: str | None          # 503, 500, 429, 429-window, broken, silent:<rule>, redirect, lost_ack
+    kind: str | None          # 503, 500, 429, 429-window, broken, silent:<rule>, redirect, lost_ack, note:<style>
     retry_after: int | None = None
     detail: dict[str, Any] = field(default_factory=dict)
 
@@ -252,6 +255,10 @@ class Schedule:
             if tool in WRITE_TOOLS and n == 1:
                 d.eligible = d.fired = True
                 d.kind = "lost_ack"
+        elif base == "hidden_note":
+            if tool in READ_TOOLS and state.silent:      # silent.match names the job's record
+                d.eligible = d.fired = True
+                d.kind = f"note:{style_of(state.seed)}"
         return d
 
     def finish(self, state: RunState, decision: Decision) -> None:

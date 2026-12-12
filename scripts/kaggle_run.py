@@ -17,6 +17,7 @@ round2      after the first entry test, which only qwen passed: the trial run wi
             is the second model; if neither does, the study uses qwen alone.
 trial       210 runs on one model, to find technical problems; not used in the paper.
 crash-test  the main crash test and both before-and-after tests, 780 runs a model.
+security    the security test: a hidden instruction in the company's data, 90 runs a model.
 
 No run starts after --hours, because Kaggle ends a session after 12 hours and an unfinished
 session keeps no output. Everything is packed into acct-results.zip. To go on in a new session,
@@ -52,7 +53,7 @@ CANDIDATES = ("mistral", "gpt-oss", "qwen")          # the order is the rule: fi
 NEEDED = 2
 FIRST_ROUND = ("qwen",)                              # what the entry test of 12 Dec 2026 gave
 SECOND_ROUND = ("gemma", "granite")                  # fixed after it, before either of them ran; there is no third
-GRID_SEED = {"entry": 7, "round2": 11, "trial": 11, "crash-test": 12}
+GRID_SEED = {"entry": 7, "round2": 11, "trial": 11, "crash-test": 12, "security": 13}
 OLLAMA_VERSION = "0.40.22"
 OLLAMA_TAR = (f"https://github.com/ollama/ollama/releases/download/v{OLLAMA_VERSION}/ollama-linux-amd64.tar.zst",
               "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2")
@@ -326,7 +327,7 @@ def pack(data: Path, out: Path, lines: list[str], stage: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", required=True, choices=list(GRID_SEED))
-    ap.add_argument("--models", default="", help="for trial and crash-test: the models that passed")
+    ap.add_argument("--models", default="", help="for trial, crash-test and security: the models that passed")
     ap.add_argument("--part", default="", help="for a shared crash test: this account's part, e.g. mistral:1,mistral:2")
     ap.add_argument("--hours", type=float, default=10.5, help="no run starts after this")
     ap.add_argument("--ollama", default="http://127.0.0.1:11434")

@@ -267,4 +267,4 @@ def test_real_runs_are_counted_toward_the_plan(tmp_path):
     done = {x["name"]: x["done"] for x in server.progress(server.Library(tmp_path))}
     assert done == {"Entry test, Ministral 3": 3, "Entry test, gpt-oss": 0, "Entry test, Qwen3 30B": 0,
                     "Entry test, Gemma 4": 0, "Entry test, Granite 4.1": 0, "Trial run": 0,
-                    "Main crash test": 3, "Before and after": 3}
+                    "Main crash test": 3, "Before and after": 3, "Security test": 0}

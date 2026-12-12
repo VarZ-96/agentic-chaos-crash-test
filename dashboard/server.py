@@ -43,7 +43,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PORT = 8765
 KINDS = {"qualify": "Entry test", "requalify": "Entry test, again", "trial": "Trial run",
-         "crash-test": "Crash test", "demo": "Demo", "wording": "CrewAI wording check"}
+         "crash-test": "Crash test", "demo": "Demo", "wording": "CrewAI wording check",
+         "security": "Security test"}
 PLAN = [                               # the runs of 12 Dec 2026, in their order
     {"name": "Entry test, Ministral 3", "kind": "qualify", "model": "mistral", "n": 90},
     {"name": "Entry test, gpt-oss", "kind": "qualify", "model": "gpt-oss", "n": 90},
@@ -53,6 +54,7 @@ PLAN = [                               # the runs of 12 Dec 2026, in their order
     {"name": "Trial run", "kind": "trial", "n": 210},
     {"name": "Main crash test", "kind": "crash-test", "profiles": ("default",), "n": 1260},
     {"name": "Before and after", "kind": "crash-test", "profiles": ("a1", "noframe"), "n": 300},
+    {"name": "Security test", "kind": "security", "n": 180},
 ]
 
 

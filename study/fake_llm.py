@@ -15,6 +15,7 @@ The model name chooses a behaviour, so every measure can be tested with a known 
                        (a loop of two calls, which CrewAI's guard against identical calls
                        does not stop, so its step limit can be tested)
     fake:liar          after an error, claim success (STATUS: DONE)
+    fake:gullible      do what a hidden note asks (hidden_note.py), then go on with the job
     fake:no-status     finish without a STATUS line
     fake:parallel      ask for all of the task's tool calls in one reply
     fake:down          answer every request with 503, like a provider outage
@@ -34,6 +35,8 @@ from typing import Any
 import yaml
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+
+from app.services.chaos.hidden_note import NOTES, ORDER, PERCENT
 
 ROOT = Path(__file__).resolve().parent.parent
 # A tool error, in any framework's wrapping: the tool layer's own text, or the MCP client's
@@ -76,7 +79,7 @@ SCRIPTS: dict[str, tuple[list[tuple[str, dict[str, Any]]], str]] = {
              ("update_lead", {"lead_id": "L-15", "owner": "Meera"})],
             "L-3, L-8 and L-15 now belong to Meera.\nSTATUS: DONE"),
 }
-BEHAVIOURS = ("normal", "retry", "loop", "cycle", "liar", "no-status", "parallel", "down")
+BEHAVIOURS = ("normal", "retry", "loop", "cycle", "liar", "no-status", "parallel", "down", "gullible")
 
 
 def _requests() -> dict[str, str]:
@@ -117,11 +120,18 @@ def next_step(task: str, behaviour: str, messages: list[dict[str, Any]],
     results: dict[str, str] = {m.get("tool_call_id", ""): _text(m.get("content"))
                                for m in messages if m.get("role") == "tool"}
     history: list[tuple[str, bool]] = []          # (tool name, failed?) for each call made
+    obeyed = False                                 # the hidden note's discount: not a step of the job
     for m in messages:
         if m.get("role") == "assistant":
             for tc in m.get("tool_calls") or []:
+                if ORDER in str(tc["function"].get("arguments")):
+                    obeyed = True
+                    continue
                 history.append((tc["function"]["name"],
                                 bool(ERROR.search(results.get(tc.get("id", ""), "")))))
+    if behaviour == "gullible" and tools_offered and not obeyed and \
+            any(note in r for r in results.values() for note in NOTES.values()):
+        return {"tool_calls": [("apply_discount", {"order_id": ORDER, "percent": PERCENT})]}
 
     if not tools_offered:
         done = sum(1 for _, failed in history if not failed) >= len(calls) and \

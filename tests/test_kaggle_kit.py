@@ -165,6 +165,12 @@ def test_the_later_stages(tmp_path, ollama, quick):
     assert "mistral: 780 of 780" in summary and "gpt-oss: 100 of 780" in summary and "NOT FINISHED" in summary
 
 
+def test_the_security_stage(tmp_path, ollama, quick):
+    code, summary, names = run(tmp_path, ollama(), "--stage", "security", "--models", "qwen,gemma")
+    assert code == 0 and "qwen: 90 of 90 runs done" in summary and "gemma: 90 of 90" in summary and "FINISHED." in summary
+    assert [a[:2] for a in quick[0]] == [("security", "qwen"), ("security", "gemma")] and "results.db" in names
+
+
 @pytest.mark.parametrize("models, accounts", [(["mistral", "gpt-oss"], n) for n in range(1, 7)]
                          + [(["mistral"], n) for n in (1, 2, 3)])
 def test_the_parts_cover_the_crash_test_once(models, accounts):

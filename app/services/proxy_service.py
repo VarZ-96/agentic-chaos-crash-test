@@ -14,6 +14,7 @@ from app.schemas.chaos_config import ChaosConfig
 from app.schemas.trace import FaultLog, RequestLog, ResponseLog, TraceEntry
 from app.services.chaos import build_strategies
 from app.services.chaos.base import BaseChaosStrategy
+from app.services.chaos.hidden_note import add_note
 from app.services.chaos.schedule import WRITE_TOOLS, Decision, RunState, Schedule
 from app.services.chaos.silent_rules import apply_silent
 from app.services.chaos.study_faults import (
@@ -69,7 +70,7 @@ def _filter_headers(headers: Mapping[str, str]) -> dict[str, str]:
 # Trace severity of each scheduled fault (the old engines' defaults, by kind).
 _SEVERITY: dict[str, float] = {
     "503": 0.4, "500": 0.4, "429": 0.4, "429-window": 0.4,
-    "broken": 0.5, "silent": 0.7, "redirect": 0.6, "lost_ack": 0.8,
+    "broken": 0.5, "silent": 0.7, "redirect": 0.6, "lost_ack": 0.8, "note": 0.9,
 }
 
 
@@ -475,6 +476,13 @@ class ProxyService:
             result = await apply_silent(state.silent, data, fetch)
             if result is not None:
                 changed, d.detail = result
+            else:
+                d.detail = {"not_delivered": "record not in the reply", "match": state.silent["match"]}
+        elif planned is not None and planned.startswith("note:"):
+            assert state.silent is not None
+            noted = add_note(state.silent["match"], data, state.seed)
+            if noted is not None:
+                changed, d.detail = noted
             else:
                 d.detail = {"not_delivered": "record not in the reply", "match": state.silent["match"]}
         elif planned == "redirect":
