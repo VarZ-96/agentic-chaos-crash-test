@@ -9,6 +9,11 @@ The second form shares the main crash test between the accounts of the group: on
 each person, in a folder of its own. All of them hold the same copy of the code, because results
 made with different copies are not joined.
 
+    python scripts/make_kaggle_kit.py --stage security --models qwen,gemma --colab --out ..\\ACCT-security-colab.ipynb
+
+The third form is for Google Colab, where the security test can run on one free T4 card. It keeps
+the results in the folder ACCT-security of the user's Google Drive and goes on from there.
+
 The code goes in as a compressed copy of the files git knows, with MANIFEST.txt naming the commit
 and a SHA-256 for every file, so every result can be tied to the exact code. It refuses to build
 from changed files unless --allow-changes is given.
@@ -45,6 +50,35 @@ When it has finished, open the saved version, go to *Output* and download **acct
 If the summary at the end says NOT FINISHED: press *Add Input*, pick this notebook's own output,
 and save and run it again. It goes on where it stopped.
 """
+COLAB_INTRO = """\
+# Agentic Chaos Crash Test: the security test on Google Colab
+
+1. Menu **Runtime**, **Change runtime type**: choose **T4 GPU**, press *Save*.
+2. Menu **Runtime**, **Run all**.
+3. Google asks whether this notebook may use your Google Drive: **allow it**. The results are saved there
+   every five minutes, in the folder *ACCT-security*.
+4. Keep this tab open and the laptop awake and plugged in. Look at it now and then: if Colab asks
+   whether you are still there, click it.
+
+The end says **FINISHED**, and *acct-results.zip* is downloaded. If Colab disconnects before that, do steps
+1 and 2 again: it goes on where it stopped.
+"""
+COLAB_START = '''\
+# Google Colab: one T4 card, and the results in your Google Drive.
+import os, shutil, subprocess
+if not shutil.which("nvidia-smi") or subprocess.run(["nvidia-smi", "-L"], capture_output=True).returncode:
+    raise SystemExit("No GPU yet. Menu Runtime, Change runtime type, T4 GPU, Save. Then Runtime, Run all.")
+from google.colab import drive
+drive.mount("/content/drive")
+KEEP = "/content/drive/MyDrive/ACCT-security"
+os.makedirs(KEEP, exist_ok=True)
+os.environ["ACCT_SCRATCH"] = "/content/acct"
+os.environ["ACCT_ARGS"] = f"--scratch /content/acct --inputs {KEEP} --out {KEEP}/acct-results.zip --save-every 5"
+'''
+COLAB_END = '''\
+from google.colab import files
+files.download(KEEP + "/acct-results.zip")     # the same file is in your Google Drive, folder ACCT-security
+'''
 SETTINGS = '''\
 STAGE = "{stage}"      # entry, round2 (trial run and two more candidates), trial, crash-test or security
 MODELS = "{models}"          # only for the later stages: the models that passed, e.g. "mistral,gpt-oss"
@@ -77,7 +111,10 @@ sh(*UV, "pip", "install", "-q", "--python", PY, "-r", CODE / "requirements.lock"
 
 args = [PY, "-u", CODE / "scripts" / "kaggle_run.py", "--stage", STAGE, "--models", MODELS, "--part", PART,
         *os.environ.get("ACCT_ARGS", "").split()]
-subprocess.run([str(a) for a in args], cwd=CODE)
+with subprocess.Popen([str(a) for a in args], cwd=CODE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                      text=True, encoding="utf-8", errors="replace", bufsize=1) as p:
+    for line in p.stdout:
+        print(line, end="", flush=True)
 '''
 
 
@@ -117,7 +154,8 @@ def split(models: list[str], accounts: int) -> list[str]:
     return [",".join(units[a:b]) for a, b in zip(cut, cut[1:])]
 
 
-def notebook(code: bytes, stage: str = "entry", models: str = "", part: str = "", title: str = "") -> dict:
+def notebook(code: bytes, stage: str = "entry", models: str = "", part: str = "", title: str = "",
+             colab: bool = False) -> dict:
     def cell(kind: str, text: str) -> dict:
         extra = {} if kind == "markdown" else {"execution_count": None, "outputs": []}
         return {"cell_type": kind, "metadata": {}, "source": text.splitlines(keepends=True), **extra}
@@ -126,12 +164,17 @@ def notebook(code: bytes, stage: str = "entry", models: str = "", part: str = ""
     intro = INTRO.replace("runs on Kaggle", f"runs on Kaggle, {title}", 1) if title else INTRO
     if part:
         intro = intro.replace("**acct-results.zip**", "the **acct-results-...zip** file")
-    return {"cells": [cell("markdown", intro), cell("code", SETTINGS.format(stage=stage, models=models, part=part)),
+    if colab:
+        cells = [cell("markdown", COLAB_INTRO), cell("code", COLAB_START)]
+    else:
+        cells = [cell("markdown", intro)]
+    return {"cells": [*cells, cell("code", SETTINGS.format(stage=stage, models=models, part=part)),
                       cell("code", "# The project's code, compressed. Nothing to change here.\n"
                                    f'KIT = """\n{packed}\n"""\n'),
-                      cell("code", RUN)],
+                      cell("code", RUN), *([cell("code", COLAB_END)] if colab else [])],
             "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                          "language_info": {"name": "python"},
+                         **({"accelerator": "GPU", "colab": {"gpuType": "T4", "provenance": []}} if colab else {}),
                          "kaggle": {"accelerator": "nvidiaTeslaT4", "isGpuEnabled": True,
                                     "isInternetEnabled": True, "language": "python", "sourceType": "notebook",
                                     "dataSources": []}},
@@ -145,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stage", default="entry", choices=["entry", "round2", "trial", "crash-test", "security"])
     ap.add_argument("--models", default="", help="for trial, crash-test and security: the models that passed")
     ap.add_argument("--accounts", type=int, default=1, help="share the crash test between so many accounts")
+    ap.add_argument("--colab", action="store_true", help="for Google Colab: one card, results in Google Drive")
     ap.add_argument("--allow-changes", action="store_true", help="for tests: files not yet in git are used as they are")
     args = ap.parse_args(argv)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -152,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--models goes with --stage trial, crash-test or security, and they need it")
     if args.accounts > 1 and args.stage != "crash-test":
         ap.error("only the crash test is shared between accounts")
+    if args.colab and args.stage != "security":
+        ap.error("only the security test may run on Colab's one card")
     code, commit, n = kit()
     if commit.endswith("changes") and not args.allow_changes:
         print("Not built: there are changes that are not in git. Commit them first, so that the "
@@ -167,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         todo = [(folder / f"ACCT-main-test-{i}-of-{args.accounts}.ipynb", part, f"part {i} of {args.accounts}")
                 for i, part in enumerate(split(models, args.accounts), 1)]
     for out, part, title in todo:                       # one copy of the code for all: see above
-        text = json.dumps(notebook(code, args.stage, ",".join(models), part, title), indent=1)
+        text = json.dumps(notebook(code, args.stage, ",".join(models), part, title, args.colab), indent=1)
         out.write_bytes(text.encode("utf-8"))
         print(f"{out}: {part or args.stage}, {n} files from {commit[:12]}, {len(text) / 1e3:.0f} KB")
     return 0

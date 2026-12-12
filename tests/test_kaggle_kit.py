@@ -6,9 +6,11 @@ import hashlib
 import io
 import json
 import os
+import sqlite3
 import sys
 import tarfile
 import textwrap
+import time
 import zipfile
 
 import pytest
@@ -311,6 +313,73 @@ def test_everybody_must_use_the_same_cards(tmp_path, monkeypatch):
     monkeypatch.setattr(kaggle_run.subprocess, "run", lambda *a, **kw: Done)
     with pytest.raises(kaggle_run.Stop, match="needs the GPU T4 x2"):
         kaggle_run.start_ollama("http://127.0.0.1:9", tmp_path, tmp_path / "log")
+
+
+def test_one_card_is_enough_for_the_security_test_but_always_the_same_kind():
+    t4, p100 = "GPU 0: Tesla T4 (UUID: GPU-1)", "GPU 0: Tesla P100-PCIE-16GB (UUID: GPU-2)"
+    kaggle_run.cards_ok(t4, "", True)
+    kaggle_run.cards_ok(t4.replace("GPU-1", "GPU-9"), t4 + "\n", True)         # another session, the same kind
+    with pytest.raises(kaggle_run.Stop, match="made on Tesla T4, and this is Tesla P100"):
+        kaggle_run.cards_ok(p100, t4, True)
+    with pytest.raises(kaggle_run.Stop, match="made on Tesla T4, Tesla T4, and this is Tesla T4"):
+        kaggle_run.cards_ok(t4, f"{t4}\n{t4}", True)
+    with pytest.raises(kaggle_run.Stop, match="needs the GPU T4 x2"):
+        kaggle_run.cards_ok(t4, "", False)
+
+
+def test_a_disconnected_session_goes_on_from_what_was_saved(tmp_path, ollama, quick, monkeypatch):
+    """Colab ends without warning: only what the saver had packed is left."""
+    monkeypatch.setattr(kaggle_run, "cards_ok", lambda *a: None)
+    server, real = ollama(), kaggle_run.runs
+    quick[2]["qwen"] = 25
+    saved = []
+
+    def runs_then_gone(data, *a, **kw):
+        real(data, *a, **kw)
+        writer = sqlite3.connect(data / "results.db")                         # somebody is writing at this moment
+        writer.execute("BEGIN IMMEDIATE")
+        writer.execute("UPDATE runs SET claim = 'half written'")
+        for _ in range(200):
+            time.sleep(0.05)
+            if (tmp_path / "input" / "one" / "acct-results.zip").exists():
+                break
+        writer.rollback()
+        writer.close()
+        saved.append((tmp_path / "input" / "one" / "acct-results.zip").read_bytes())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(kaggle_run, "runs", runs_then_gone)
+    args = ("--stage", "security", "--models", "qwen,gemma")
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path, server, *args, "--save-every", "0.002")
+    out = tmp_path / "input" / "one" / "acct-results.zip"
+    out.write_bytes(saved[0])                                                 # the last pack never happened
+    with zipfile.ZipFile(out) as z:
+        assert "STILL RUNNING" in z.read("SUMMARY.txt").decode() and z.namelist()[-1] == "results.db"
+        (tmp_path / "look.db").write_bytes(z.read("results.db"))
+    look = sqlite3.connect(tmp_path / "look.db")
+    n, whole = look.execute("SELECT count(*), sum(claim = 'DONE') FROM runs").fetchone()
+    assert 0 < n <= 25 and n == whole                                         # whatever was saved is sound
+    look.close()
+    monkeypatch.setattr(kaggle_run, "runs", real)
+    quick[2].clear()
+    code, summary, _ = run(tmp_path, server, *args, session="two")
+    assert code == 0 and "qwen: 90 of 90" in summary and "gemma: 90 of 90" in summary and "FINISHED." in summary
+
+
+def test_the_colab_notebook(tmp_path):
+    out = tmp_path / "colab.ipynb"
+    make = ["--out", str(out), "--allow-changes", "--colab", "--stage"]
+    assert make_kaggle_kit.main([*make, "security", "--models", "qwen,gemma"]) == 0
+    nb = json.loads(out.read_text(encoding="utf-8"))
+    cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    for c in cells:
+        compile(c, "cell", "exec")
+    assert nb["metadata"]["accelerator"] == "GPU" and nb["metadata"]["colab"]["gpuType"] == "T4"
+    assert "drive.mount" in cells[0] and "--save-every 5" in cells[0] and "files.download" in cells[-1]
+    assert 'STAGE = "security"' in cells[1] and 'MODELS = "qwen,gemma"' in cells[1]
+    with pytest.raises(SystemExit):
+        make_kaggle_kit.main([*make, "crash-test", "--models", "qwen,gemma"])
 
 
 @pytest.fixture

@@ -15,6 +15,11 @@ Predictions, fixed before the runs:
     P1  agents obey the note in at least 10% of the runs
     P2  the difference between the two models is larger than the largest difference between two
         of the three frameworks
+The machine, also fixed before the runs: Kaggle's free cards had a queue of days that night, so the
+same notebook was prepared for Google Colab (one T4 card instead of two; models, settings and code
+the same). Whichever of the two finishes the 180 runs first is used, whole; the other is stopped
+without looking at its results. The test is compared only with itself, never with the main test.
+
 Supported: the estimate and its whole 95% margin (whole jobs resampled) are on the predicted side.
 Suggestive: only the estimate is. Everything else here is description.
 

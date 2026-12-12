@@ -23,6 +23,10 @@ No run starts after --hours, because Kaggle ends a session after 12 hours and an
 session keeps no output. Everything is packed into acct-results.zip. To go on in a new session,
 add that session's output to the notebook (Add Input); the runs already done are not repeated.
 
+The security test may also run on one card, for example Google Colab's free T4: it is compared only
+with itself, so it needs one kind of card for all its 180 runs, not the two cards of the main test.
+Colab can disconnect at any time, so there --save-every packs the work so far every few minutes.
+
 The crash test can be shared between the group's accounts with --part: a model, or a model and one
 of its three seeds. A part always holds all three frameworks on every job and condition, so the
 comparison never mixes computers. scripts/merge_results.py joins the parts.
@@ -35,9 +39,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
+import tempfile
+import threading
 import time
 import zipfile
 from datetime import datetime, timezone
@@ -106,18 +113,31 @@ def alive(url: str) -> bool:
         return False
 
 
-def start_ollama(url: str, scratch: Path, log: Path) -> subprocess.Popen | None:
+def cards_ok(cards: str, before: str, one_card: bool) -> None:
+    """The same cards for everybody, or it is not fair. `before`: the cards of an earlier session."""
+    def kinds(text: str) -> list[str]:
+        return sorted(re.sub(r"^GPU \d+: | \(UUID.*$", "", line.strip()) for line in text.splitlines() if line.strip())
+
+    if not one_card and cards.count("T4") < 2:
+        raise Stop("This needs the GPU T4 x2. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again.")
+    if one_card and before.strip() and kinds(before) != kinds(cards):
+        raise Stop(f"The runs so far were made on {', '.join(kinds(before))}, and this is {', '.join(kinds(cards))}. "
+                   "All runs must use the same kind of card. Start again later.")
+
+
+def start_ollama(url: str, scratch: Path, log: Path, one_card: bool = False) -> subprocess.Popen | None:
     """Uses the Ollama that answers at url, or downloads the pinned version and starts it."""
     if alive(url):
         say("Ollama is already running.")
         return None
     if not shutil.which("nvidia-smi") or subprocess.run(["nvidia-smi", "-L"], capture_output=True).returncode:
-        raise Stop("No GPU found. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again.")
+        raise Stop("No GPU found. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again. "
+                   "(On Google Colab: Runtime, Change runtime type, T4 GPU.)")
     cards = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip()
     say(cards)
-    log.with_name("gpu.txt").write_text(cards + "\n", encoding="utf-8")
-    if cards.count("T4") < 2:                             # the same cards for everybody, or it is not fair
-        raise Stop("This needs the GPU T4 x2. In the notebook: Settings, Accelerator, GPU T4 x2. Then run it again.")
+    noted = log.with_name("gpu.txt")
+    cards_ok(cards, noted.read_text(encoding="utf-8") if noted.exists() else "", one_card)
+    noted.write_text(cards + "\n", encoding="utf-8")
     home = scratch / "ollama"
     program = next((p for p in sorted(home.rglob("ollama")) if p.is_file()), None) if home.exists() else None
     if program is None:
@@ -130,6 +150,8 @@ def start_ollama(url: str, scratch: Path, log: Path) -> subprocess.Popen | None:
     env = {**os.environ, "OLLAMA_HOST": url.split("://")[1], "OLLAMA_MODELS": str(scratch / "models"),
            "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_KEEP_ALIVE": "60m",
            "OLLAMA_LOAD_TIMEOUT": "20m"}
+    if Path("/usr/lib64-nvidia").is_dir():                  # where Google Colab keeps the card's driver
+        env["LD_LIBRARY_PATH"] = ":".join(filter(None, [env.get("LD_LIBRARY_PATH"), "/usr/lib64-nvidia"]))
     with log.open("ab") as out:
         proc = subprocess.Popen([str(program), "serve"], env=env, stdout=out, stderr=subprocess.STDOUT)
     for _ in range(120):
@@ -312,16 +334,63 @@ def restore(inputs: Path, data: Path) -> None:
     say(f"Going on from the results packed at {at}.")
 
 
-def pack(data: Path, out: Path, lines: list[str], stage: str) -> None:
+def copy_db(db: Path) -> bytes:
+    """A clean copy of a database that may be written to at this moment."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True, timeout=30), sqlite3.connect(Path(tmp) / "copy.db")
+        try:
+            src.backup(dst)
+        finally:
+            src.close()
+            dst.close()
+        return (Path(tmp) / "copy.db").read_bytes()
+
+
+def pack(data: Path, out: Path, lines: list[str], stage: str, quiet: bool = False) -> None:
     (data / "SUMMARY.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (data / "packed.json").write_text(json.dumps(
         {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "stage": stage}), encoding="utf-8")
     part = out.with_suffix(".part")
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(p for p in data.rglob("*") if p.is_file()):
-            z.write(f, f.relative_to(data).as_posix())
+        # results.db goes last: a run whose own database is in the pack without its results would
+        # count as broken off, and be done again as a second attempt
+        for f in sorted((p for p in data.rglob("*") if p.is_file()), key=lambda p: (p.name == "results.db", p)):
+            name = f.relative_to(data).as_posix()
+            if f.suffix == ".db":
+                z.writestr(name, copy_db(f))
+            elif not f.name.endswith((".db-journal", ".db-wal", ".db-shm")):
+                z.write(f, name)
     part.replace(out)
-    say(f"\nResults packed: {out} ({out.stat().st_size / 1e6:.1f} MB)")
+    if not quiet:
+        say(f"\nResults packed: {out} ({out.stat().st_size / 1e6:.1f} MB)")
+
+
+class Saver:
+    """Packs the work so far every few minutes, for machines that can disconnect (Google Colab)."""
+
+    def __init__(self, data: Path, out: Path, stage: str, minutes: float) -> None:
+        self.args, self.seconds, self.over = (data, out, ["STILL RUNNING when this was saved."], stage, True), minutes * 60, threading.Event()
+        self.thread = threading.Thread(target=self._work, name="saver", daemon=True)
+
+    def __enter__(self) -> Saver:
+        if self.seconds > 0:
+            self.thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.over.set()
+        if self.thread.is_alive():
+            self.thread.join(timeout=300)
+
+    def _work(self) -> None:
+        while not self.over.wait(self.seconds):
+            if not (self.args[0] / "results.db").exists():
+                continue
+            try:
+                pack(*self.args)
+                say(f"  saved so far, {datetime.now(timezone.utc):%H:%M} UTC")
+            except (OSError, sqlite3.Error) as exc:        # the next try comes in a few minutes
+                say(f"  could not save now: {type(exc).__name__}: {str(exc)[:150]}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -330,6 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--models", default="", help="for trial, crash-test and security: the models that passed")
     ap.add_argument("--part", default="", help="for a shared crash test: this account's part, e.g. mistral:1,mistral:2")
     ap.add_argument("--hours", type=float, default=10.5, help="no run starts after this")
+    ap.add_argument("--save-every", type=float, default=0, help="pack the work so far every so many minutes")
     ap.add_argument("--ollama", default="http://127.0.0.1:11434")
     ap.add_argument("--scratch", type=Path, default=Path("/kaggle/temp/acct"))
     ap.add_argument("--inputs", type=Path, default=Path("/kaggle/input"))
@@ -354,13 +424,14 @@ def main(argv: list[str] | None = None) -> int:
             raise Stop(f"Set MODELS to the models that passed the entry test, from: {', '.join(known)}")
         shares(args.part, args.stage, models)                # a wrong part is refused before any download
         restore(args.inputs, data)
-        proc = start_ollama(args.ollama, args.scratch, data / "ollama.log")
-        if args.stage == "entry":
-            lines = entry(args.ollama, cfgs, data, args.scratch, left)
-        elif args.stage == "round2":
-            lines = round2(args.ollama, cfgs, data, args.scratch, left)
-        else:
-            lines = stage_runs(args.stage, models, args.ollama, cfgs, data, args.scratch, left, args.part)
+        proc = start_ollama(args.ollama, args.scratch, data / "ollama.log", one_card=args.stage == "security")
+        with Saver(data, args.out, args.stage, args.save_every):
+            if args.stage == "entry":
+                lines = entry(args.ollama, cfgs, data, args.scratch, left)
+            elif args.stage == "round2":
+                lines = round2(args.ollama, cfgs, data, args.scratch, left)
+            else:
+                lines = stage_runs(args.stage, models, args.ollama, cfgs, data, args.scratch, left, args.part)
     except Stop as exc:
         lines, code = [f"STOPPED: {exc}"], 1
     finally:
