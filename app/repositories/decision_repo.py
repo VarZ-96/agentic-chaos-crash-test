@@ -6,6 +6,7 @@ decisions are complete the moment its last call has been answered.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from typing import Any
@@ -40,6 +41,10 @@ class DecisionRepository:
     def __init__(self, sqlite_path: str) -> None:
         self._path = sqlite_path
         self._db: aiosqlite.Connection | None = None
+        # One statement at a time. The trace log writes to the same file; SQLite makes an INSERT
+        # wait for that writer, but not while a read is open on this connection: then it fails
+        # at once, and the open transaction makes the next ones fail too.
+        self._lock = asyncio.Lock()
 
     async def initialize(self) -> None:
         if self._db is None:
@@ -53,17 +58,22 @@ class DecisionRepository:
         detail = dict(d.detail)
         if d.retry_after is not None:
             detail.setdefault("retry_after", d.retry_after)
-        await self._db.execute(
-            "INSERT INTO fault_decisions (run_id, tool, n, u, eligible, fired, vclock, kind,"
-            " detail, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (d.run_id, d.tool, d.n, d.u, int(d.eligible), int(d.fired), d.vclock, d.kind,
-             _json(detail), datetime.now(timezone.utc).isoformat()),
-        )
-        await self._db.commit()
+        async with self._lock:
+            try:
+                await self._db.execute(
+                    "INSERT INTO fault_decisions (run_id, tool, n, u, eligible, fired, vclock, kind,"
+                    " detail, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (d.run_id, d.tool, d.n, d.u, int(d.eligible), int(d.fired), d.vclock, d.kind,
+                     _json(detail), datetime.now(timezone.utc).isoformat()),
+                )
+                await self._db.commit()
+            except BaseException:
+                await self._db.rollback()
+                raise
 
     async def list_for_run(self, run_id: str) -> list[dict[str, Any]]:
         assert self._db is not None, "DecisionRepository.initialize() was not called"
-        async with self._db.execute(
+        async with self._lock, self._db.execute(
             "SELECT run_id, tool, n, u, eligible, fired, vclock, kind, detail, at"
             " FROM fault_decisions WHERE run_id = ? ORDER BY id",
             (run_id,),
