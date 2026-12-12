@@ -25,6 +25,6 @@ built:
   - {name: The security test in code, what: "180 more runs: a stranger hides an instruction in the company's data. Does the agent obey it? The score stays the same."}
 
 needed:
-  - {name: The security runs, who: You, what: "Start ACCT-security.ipynb on Kaggle. It takes about an hour."}
+  - {name: The security runs, who: You, what: "Start ACCT-security-colab.ipynb on Google Colab, because Kaggle's free cards have a long queue. Allow two to four hours."}
   - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. Five more pairs come from the security test. All are drawn by a rule fixed before the results. Claude makes the form, you find the people."}
   - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
