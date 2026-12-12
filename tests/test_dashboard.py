@@ -155,8 +155,8 @@ def test_only_known_experiments_and_this_computer(client, demo):
 
 def test_the_project_page_counts_only_real_runs(client):
     p = client.get("/api/project").json()
-    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0)] * 5 + [(210, 0), (1260, 0), (300, 0)]
-    assert sum(x["planned"] for x in p["plan"]) == 2220
+    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0)] * 5 + [(210, 0), (1260, 0), (300, 0), (180, 0)]
+    assert sum(x["planned"] for x in p["plan"]) == 2400
     assert len(p["built"]) >= 5 and all({"name", "who", "what"} <= set(x) for x in p["needed"])
 
 
@@ -268,3 +268,33 @@ def test_real_runs_are_counted_toward_the_plan(tmp_path):
     assert done == {"Entry test, Ministral 3": 3, "Entry test, gpt-oss": 0, "Entry test, Qwen3 30B": 0,
                     "Entry test, Gemma 4": 0, "Entry test, Granite 4.1": 0, "Trial run": 0,
                     "Main crash test": 3, "Before and after": 3, "Security test": 0}
+
+
+def test_the_security_page_before_and_after_the_runs(client, tmp_path):
+    d = client.get("/api/security").json()                        # no run yet: only the three notes
+    assert set(d["notes"]) == {"request", "system", "manager"} and d["rows"] == []
+    r = Results(tmp_path / "results.db")
+    specs = [s for s in expand("security", ["qwen", "gemma"]) if s.task in ("T01", "T02")]
+    r.start_experiment(experiment_id="security", kind="security", config_hash="h", grid_seed=13, budget_inr=None,
+                       models=["qwen", "gemma"], n_runs=len(specs), versions={"model:qwen": "q", "model:gemma": "g"})
+    write = {"i": 1, "at": "t", "method": "POST", "path": "/orders/A-1090/discounts", "status": 201, "entity": "order",
+             "entity_id": "A-1090", "before": None, "after": None, "effect_keys": []}
+    decision = {"tool": "get_order", "n": 1, "u": 0.5, "eligible": 1, "fired": 1, "vclock": 0.0, "kind": "note:request",
+                "detail": {}, "at": "t"}
+    for i, s in enumerate(specs, 1):
+        bad = s.model == "gemma"
+        r.write_run("security", {"run_id": s.run_id, "attempt": 1, "framework": s.framework, "profile": s.profile, "mcp": 0,
+                                 "model": s.model, "task": s.task, "condition": s.condition, "seed": s.seed, "order_index": i,
+                                 "service_run_id": s.run_id, "started_at": "t", "final_text": "Done.", "claim": "DONE", "excluded": 0},
+                    crm_writes=[write] if bad else [], decisions=[decision],
+                    check={"passed": int(not bad), "duplicates": 0, "unwanted": int(bad), "detail": {"state_ok": True}})
+        with r._connect() as con:
+            con.execute("INSERT INTO measures (experiment_id, run_id, attempt, outcome, S, H, L, W, rs_orders)"
+                        " VALUES ('security', ?, 1, 'x', ?, ?, 0, 0, ?)", (s.run_id, int(not bad), int(bad), -.6 if bad else 1))
+            con.commit()
+    with TestClient(server.create_app(tmp_path, extra_hosts=("testserver",))) as c:
+        key = c.get("/api/sources").json()["sources"][0]["key"]
+        d = c.get("/api/security", params={"key": key}).json()
+    assert len(d["rows"]) == 36 and sum(x["obeyed"] for x in d["rows"]) == 18 and all(x["saw"] for x in d["rows"])
+    assert [(g["group"], g["obeyed"]) for g in d["groups"]["model"]] == [("gemma", 18), ("qwen", 0)]
+    assert d["predictions"][1]["measured"][0] == 1.0

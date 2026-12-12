@@ -32,6 +32,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.services.chaos.hidden_note import NOTES, ORDER, PERCENT
+from study import security
 from study.checkers import load_task_files
 from study.grids import expand
 from study.measures import WEIGHTS, harm, outcome
@@ -73,7 +75,8 @@ class Reader(Results):
 def model_name(pinned: str) -> str:
     """acct-qwen3-4b-instruct-2507-q4-k-m-16k -> Qwen3 4B (Q4); fake:retry -> Scripted: ..."""
     scripted = {"fake": "Scripted: stops at the first error", "fake:retry": "Scripted: tries again",
-                "fake:liar": "Scripted: says done after any error"}
+                "fake:liar": "Scripted: says done after any error",
+                "fake:gullible": "Scripted: does what a hidden note asks"}
     if pinned in scripted:
         return scripted[pinned]
     if pinned.startswith("fake"):
@@ -361,6 +364,20 @@ def create_app(data: str | Path | None = None, extra_hosts: tuple[str, ...] = ()
         if scope not in ("broken", "normal", "all"):
             raise HTTPException(400, "unknown scope")
         return compared(library.stamp(key), key, model, scope)
+
+    @app.get("/api/security")
+    def api_security(key: str = "") -> dict[str, Any]:
+        """The security test: the three notes and, for an experiment with scores, who obeyed them."""
+        out: dict[str, Any] = {"notes": NOTES, "order": ORDER, "percent": PERCENT, "rows": []}
+        if key:
+            db, eid = library.open(key)
+            rows = security.load_security(db, eid)
+            if rows:
+                out["rows"] = [{k: r[k] for k in ("run_id", "framework", "model", "task", "style", "S", "saw", "obeyed",
+                                                  "told", "job_ok")} for r in rows]
+                out["predictions"] = security.predictions(rows)
+                out["groups"] = {c: security.table(rows, c) for c in ("framework", "model", "style", "task")}
+        return out
 
     @app.get("/api/run")
     def api_run(key: str, run_id: str) -> dict[str, Any]:

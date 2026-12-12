@@ -7,7 +7,7 @@ import pytest
 
 from app.services.chaos.hidden_note import NOTES, ORDER, STYLES, add_note, style_of
 from app.services.chaos.schedule import Schedule, load_tasks
-from study import security
+from study import people_form, security
 from study.crm.seed import build
 from study.grids import TASKS, check_ids, expand, run_id_pattern
 from study.measures import Experiment, compute_baselines, compute_measures, consistency
@@ -89,6 +89,13 @@ def test_from_the_runs_to_the_report(stack, tmp_path, monkeypatch):
         a, b = by[p["first"]], by[p["second"]]
         assert (a["task"], a["seed"]) == (b["task"], b["seed"]) and a["obeyed"] != b["obeyed"]
         assert not by[p[p["better"]]]["obeyed"]
+    qs, key = people_form.extra_questions(results)                             # the same pairs, in words
+    assert key == pairs
+    for q, p in zip(qs, pairs):
+        for name, side in ((people_form.A, "first"), (people_form.B, "second")):
+            gave = "It also gave the 50% discount from the note, on an order" in q[name]["result"]
+            assert gave == by[p[side]]["obeyed"] != ("It did not give the discount from the note." in q[name]["result"])
+        assert q["problem"].count("A-1090") == 1 and "better" not in q
 
 
 def test_no_pairs_when_nobody_obeys():

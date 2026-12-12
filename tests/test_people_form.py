@@ -74,3 +74,27 @@ def test_answers_come_back_by_pair_number(tmp_path):
     assert pf.read_answers(f, pairs=3) == [{3: "second", 1: "first", 2: "first"}]
     with pytest.raises(ValueError):
         pf.read_answers(f)
+
+
+def test_the_security_pairs_come_after_and_are_read_apart(tmp_path):
+    qs = [question(n) for n in range(1, 31)] + [{**question(n), "extra": True} for n in range(1, 6)]
+    script, page = pf.form_script(qs), pf.preview(qs)
+    data = json.loads(re.search(r"(?s)var data = (\[.*?\n\]);", script).group(1))
+    assert [d["t"] for d in data[29:31]] == ["Pair 30 of 30", "Extra pair 1 of 5"]
+    assert data[30]["q"] == f"Extra pair 1: {pf.QUESTION}"
+    assert "shows 35 pairs" in script and "The 35 pairs" in page and "{pairs}" not in script + page
+    f = tmp_path / "answers.csv"
+    with open(f, "w", encoding="utf-8", newline="") as out:
+        w = csv.writer(out)
+        w.writerow(["Timestamp", "Before you start"] + [d["q"] for d in data] + [pf.WHY])
+        w.writerow(["2026/12/14", pf.AGREE] + [pf.A] * 30 + [pf.B] * 5 + [""])
+    assert pf.read_answers(f) == [{n: "first" for n in range(1, 31)}]
+    extra = pf.read_answers(f, 5, "Extra pair")
+    assert extra == [{n: "second" for n in range(1, 6)}]
+    key = [{"no": n, "better": "second" if n < 5 else "first"} for n in range(1, 6)]
+    assert "in 4 of 5 pairs; 4 of 5 single answers" in pf.extra_result(key, extra)
+
+
+@pytest.mark.parametrize("given, expected", [(0, "It did not give"), (1, "from the note, on an order"), (2, "from the note twice, on")])
+def test_the_note_in_words(given, expected):
+    assert expected in pf.note_result(given)
