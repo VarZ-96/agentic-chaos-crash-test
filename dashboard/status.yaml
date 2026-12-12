@@ -2,7 +2,7 @@
 # thing it describes changes. The run counts beside it are read from the results files.
 as_of: 13 December 2026
 headline: The main test is done. Next come the security test and the check with people.
-tests: 478                      # filled in after each full test run
+tests: 542                      # filled in after each full test run
 spent: "₹0"
 
 built:
