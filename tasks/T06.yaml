@@ -1,0 +1,14 @@
+id: T06
+request: "Lead L-12 (Anil Deshmukh) has agreed to buy what he enquired about. Convert the lead to a customer, then create that order."
+pilot: false
+writes: guarded + unsafe
+path: [get_lead, convert_lead, create_order]
+effects: {}                       # the new customer's ID is known only after the run; see the checker
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "L-12's enquiry", match: {lead_id: L-12}, fields: [enquiry_sku, enquiry_quantity]}
+silent:
+  read: get_lead
+  rule: wrong_item
+  match: {lead_id: L-12}
+  set: {enquiry_quantity: 10}
+  tell: "value 1,350 is not 10 x 1,350"

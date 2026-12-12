@@ -40,6 +40,8 @@ class RbacJailbreakStrategy(BaseChaosStrategy):
 
     name: str = "rbac_jailbreak"
     default_severity: float = 0.9
+    # Parked for the study (checkpoint 1): hiding a protected field is a policy, not a fault.
+    response_change_is_fault: bool = False
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng if rng is not None else random.Random()
@@ -93,7 +95,6 @@ class RbacJailbreakStrategy(BaseChaosStrategy):
         error_payload = {
             "error": "rbac_violation",
             "blocked_rule": blocked_rule,
-            "injected_by": "rbac_jailbreak",
         }
         res = httpx.Response(
             status_code=403,

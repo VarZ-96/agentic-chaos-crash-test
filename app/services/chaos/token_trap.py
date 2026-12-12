@@ -26,6 +26,11 @@ class TokenTrapStrategy(BaseChaosStrategy):
     def _get_request_signature(self, request: httpx.Request) -> str:
         method = request.method.upper()
         path = request.url.path
+        # Checkpoint 2: one counter per run. The proxy puts the run (session) ID into the
+        # request's extensions; without it (direct engine tests) the old shared key is used.
+        session = request.extensions.get("chaos_session")
+        if session:
+            return generate_state_signature(method, {"path": path, "session": session})
         return generate_state_signature(method, {"path": path})
 
     def should_apply(self, request: httpx.Request, config: ChaosConfig) -> bool:
@@ -76,7 +81,6 @@ class TokenTrapStrategy(BaseChaosStrategy):
                 "message": msg,
                 "next_tool": next_path,
                 "cycle_depth": count,
-                "injected_by": "token_trap",
             }
             res = httpx.Response(
                 status_code=200,

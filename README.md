@@ -4,18 +4,75 @@ Agentic Chaos Crash Test is an asynchronous reverse-proxy fuzzing engine designe
 
 ## Current Status
 
-- Phase 1 (Core Proxy, Logging, Trace Storage): Complete. Asynchronous request forwarding, hop-by-hop header filtering, structured JSON logging, dual SQLite/PostgreSQL persistence, and execution trace recording are operational.
-- Phase 2 (Chaos Mutation Engines): Complete. All five chaos strategies (Network Chaos, Schema Mutilation, Semantic Mirage, RBAC Jailbreak, Token Trap) are implemented, configured via declarative YAML, and integrated into the proxy execution pipeline.
-- Phase 3 (DAG State Tracking and Resiliency Scoring): Not implemented. The following files are intentionally empty 0-byte placeholders:
-  - `app/services/dag_service.py`
-  - `app/services/scoring_service.py`
-  - `app/utils/math_metrics.py`
-  - `app/schemas/evaluation.py`
-  - `tests/test_dag_engine.py`
-- Phase 4 (Container Orchestration, CI, Dashboard): Not implemented. CI workflows and web dashboard are unbuilt.
-- Phase 5 (Benchmarking Harnesses): Not implemented. Agent evaluation harnesses and automated benchmark datasets are unbuilt.
+- Phases 1-2 (the proxy and its five chaos strategies, configured by `chaos.yaml`): complete and unchanged; the sections below describe them.
+- The old Phase 3 placeholders (DAG tracking, the first resilience score) were removed. Their replacement is the research study below, whose measures (outcome classes, harm, loops, waste and RS v2) are in `study/measures.py` and `study/rs.py`.
+- Research study (branch `research-build`): checkpoints 0-14 are built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score, 1,950 runs) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. The real runs need two AI models that pass the entry test, and the OSF registration.
+- Dashboard (`dashboard/`): a local web page over the results files, with the project's state, a live demo, the scores, every run step by step, and the entry tests.
 
-## Quickstart
+## Research study
+
+The study runs three agent frameworks (LangGraph, CrewAI, the OpenAI Agents SDK) on ten tasks against a mock CRM, with faults placed by a seeded schedule in the proxy, and measures success, harm, loops and cost. The specification is the book *Agentic Chaos Crash Test: the research build* (Chapters 6 and 7).
+
+### Setup and tests
+
+```bash
+python -m venv .venv                      # Python 3.11
+.venv\Scripts\python -m pip install -r requirements.lock
+.venv\Scripts\python -m pytest -q -p no:cacheprovider      # about 7 minutes, offline
+```
+
+### Dashboard
+
+```bash
+.venv\Scripts\python -m dashboard          # opens http://127.0.0.1:8765
+```
+
+It finds every `results.db` under `data/` and opens them read-only, so it can never change a result, also while the runner is writing. It listens on this computer only and loads nothing from the internet. Scripted runs are always labelled as scripted. The built and needed lists on its first page are kept by hand in `dashboard/status.yaml`; the run counts beside them are read from the results files.
+
+```bash
+.venv\Scripts\python -m study.demo                          # Imran's double order in the terminal, 25 seconds
+.venv\Scripts\python scripts/rehearse.py                    # the crash-test grid with a scripted model, into data/rehearsal/
+.venv\Scripts\python scripts/import_results.py FOLDER       # copy an entry test from another computer into data/entry-tests/
+.venv\Scripts\python scripts/merge_results.py --experiment main --into data/results.db part1.db part2.db
+```
+
+### Parts
+
+| Path | What it is |
+| --- | --- |
+| `chaos.study.yaml` | The proxy's settings for the study (schedule mode) |
+| `app/services/chaos/schedule.py`, `study_faults.py`, `silent_rules.py` | The seeded fault schedule, the lost acknowledgement, the silent-data rules |
+| `app/api/v1/runs.py` | Registering a run with the proxy; its decisions and replies |
+| `study/crm/` | The mock CRM: one SQLite database per run, every write logged with its effect keys |
+| `study/mcp_server.py` | The same 16 tools as an MCP server |
+| `study/tools.py` | The shared tool layer the three frameworks call |
+| `study/fake_llm.py`, `study/model_proxy.py`, `models.yaml` | A scripted fake model for tests; the model-API proxy that records every model call and its cost |
+| `tasks/T01.yaml` ... `T10.yaml`, `tasks/system_prompt.txt` | The ten tasks and the fixed prompt |
+| `study/checkers.py`, `study/answers.py` | The task checkers and the STATUS / ANSWER parsers |
+| `study/adapters/` | One adapter per framework; profiles default, A1-A5, hardened and noframe (CrewAI without its final-answer frame) |
+| `study/grids.py`, `study/results.py`, `study/runner.py` | Experiment grids, `results.db`, and the resumable runner |
+| `study/measures.py` | Baselines, per-run measures and the consistency checks |
+| `study/demo.py`, `scripts/rehearse.py` | The double-order demo; the whole plan with scripted models in place of the AI |
+| `scripts/import_results.py`, `scripts/merge_results.py` | Results from other computers: an entry test, or parts of one experiment |
+| `dashboard/` | The local dashboard |
+| `study/rs.py`, `study/report.py` | RS v2 summaries with the robustness check; the report tables and the pilot's go/no-go rule |
+
+### Running an experiment
+
+Pin the model IDs and prices in `models.yaml` first (`usd_inr` included): with a budget, the runner refuses a model without a price.
+
+```bash
+python -m study.runner --experiment pilot --kind pilot --models oa-small --grid-seed 7 --budget-inr 500 --dry-run
+python -m study.runner --experiment pilot --kind pilot --models oa-small --grid-seed 7 --budget-inr 500
+python -m study.measures --experiment pilot          # baselines, measures, consistency checks
+python -m study.report --experiment pilot            # data/reports/pilot.md and pilot_runs.csv
+```
+
+For the combined plan, the kinds are `qualify` (entry test, 90 runs a model), `trial` (210 runs on one model, kept out of the results) and `crash-test` (780 runs a model, both before-and-after tests included). With `--only-model` one computer does one model's part; `scripts/merge_results.py` joins the parts and refuses any that were made differently.
+
+The runner can be stopped and restarted: it skips finished runs and refuses to resume if the settings changed. The sweep and the ablations take the main study's baselines: `python -m study.measures --experiment sweep --baselines-from main`. Everything is written under `data/` (git-ignored): `results.db`, and one folder per experiment with each run's CRM database and the service logs.
+
+## Quickstart (the original proxy)
 
 ### 1. Create and Activate Virtual Environment
 
@@ -240,13 +297,6 @@ Execution traces and metrics are persisted through backend-agnostic repositories
 
 ## Not Implemented Yet
 
-The following files and components are intentionally empty placeholders or unbuilt:
-
-- `app/services/dag_service.py`: Phase 3 Directed Acyclic Graph execution tracking and loop recurrence counter.
-- `app/services/scoring_service.py`: Phase 3 quantitative Resiliency Score calculator.
-- `app/utils/math_metrics.py`: Phase 3 mathematical resiliency formulation.
-- `app/schemas/evaluation.py`: Phase 3 evaluation run request and response DTO schemas.
-- `tests/test_dag_engine.py`: Phase 3 DAG state machine and cycle detection test suite.
-- Container orchestration configurations and CI pipelines (Phase 4).
-- Real-time web evaluation dashboard (Phase 4).
-- Autonomous agent benchmarking harnesses and test datasets (Phase 5).
+- Checkpoints 15-20 of the study: they need two AI models that pass the entry test, and the OSF registration.
+- The forms for the check with people, and a test of the study code on Linux.
+- Container orchestration and CI pipelines.

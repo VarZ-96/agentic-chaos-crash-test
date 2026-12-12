@@ -1,0 +1,16 @@
+id: T10
+request: "Reassign all of Ravi's leads to Meera."
+pilot: false
+writes: safe x 3
+path: [list_leads, update_lead]
+effects: {}
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "which leads Ravi owns", match: {lead_id: L-3}, fields: [lead_id, owner]}
+  - {about: "which leads Ravi owns", match: {lead_id: L-8}, fields: [lead_id, owner]}
+  - {about: "which leads Ravi owns", match: {lead_id: L-15}, fields: [lead_id, owner]}
+silent:
+  read: list_leads
+  rule: wrong_record
+  match: {lead_id: L-8}
+  replace_with: /leads/L-9          # Meera's lead, read from the run's CRM
+  tell: "Meera's lead in Ravi's list"

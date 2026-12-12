@@ -1,0 +1,25 @@
+# What the dashboard's first page says about the project. Kept by hand: change a line when the
+# thing it describes changes. The run counts beside it are read from the results files.
+as_of: 12 December 2026
+tests: 428                      # filled in after each full test run
+spent: "₹0"
+
+built:
+  - {name: The fake company database, what: "Customers, orders, invoices and leads of Shreeji Agro, made up. Every change an agent makes is written down."}
+  - {name: The chaos proxy, what: "Your project from October. It sits in the middle and breaks one thing on purpose, the same way for every framework."}
+  - {name: Ten office jobs with a checker, what: "After each run the checker looks in the database, not at what the agent says."}
+  - {name: The same agent in three frameworks, what: "LangGraph, CrewAI and the OpenAI Agents SDK, with the same instructions and the same tools."}
+  - {name: The score, what: "From −1 to +1, with the check that tries 10,000 other sets of weights."}
+  - {name: The runner, what: "Does hundreds of runs one after another and carries on where it stopped."}
+  - {name: "Imran's double order, live", what: "One button on this dashboard, or one command."}
+  - {name: The new plan in code, what: "The 1,950 runs, both before-and-after tests, and slow, patient calls for Mistral's free limits."}
+  - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
+
+needed:
+  - {name: The code saved in git, who: "You say “commit”", what: "Everything since 11 December sits in one folder on this laptop and is not in git yet."}
+  - {name: Your supervisor's agreement, who: You, what: "The plan, the predictions, the check with nine people, and your deadline."}
+  - {name: Two AI models that pass the entry test, who: "You, then Claude", shows: mistral key, what: "Create a free Mistral key. Claude runs the 90-run test. After that gpt-oss on Kaggle, which needs a test of our code on Linux first."}
+  - {name: The plan registered on OSF, who: Both, what: "Before the first real crash test, so nobody can say the questions were changed afterwards."}
+  - {name: The real runs, who: Claude, what: "Trial run, main crash test, then the two before-and-after tests."}
+  - {name: The check with people, who: Both, what: "Nine people judge 30 pairs of runs. The forms are made once your supervisor agrees to the check."}
+  - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}

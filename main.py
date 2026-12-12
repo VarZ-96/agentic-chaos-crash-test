@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -9,12 +10,15 @@ import httpx
 from app.api import deps
 from app.api.v1.chaos_admin import router as chaos_admin_router
 from app.api.v1.proxy import router as proxy_router
+from app.api.v1.runs import router as runs_router
 from app.api.v1.traces import router as traces_router
 from app.core.config import settings
 from app.core.exceptions import UpstreamResolutionError
+from app.repositories.decision_repo import DecisionRepository
 from app.repositories.metrics_repo import MetricsRepository
 from app.repositories.trace_repo import TraceRepository
 from app.services.chaos import build_strategies
+from app.services.chaos.schedule import Schedule, load_tasks
 from app.services.proxy_service import ProxyService
 from app.utils.logger import configure_logging, get_logger
 
@@ -38,6 +42,21 @@ async def lifespan(app: FastAPI):
     )
     await trace_repo.initialize()
     await metrics_repo.initialize()
+    # fault_decisions sits next to the old tables in the same SQLite file (checkpoint 2)
+    decision_repo = DecisionRepository(settings.SQLITE_PATH)
+    await decision_repo.initialize()
+
+    # The seeded fault schedule, with each task's path and silent change from the task files
+    study = settings.chaos_config.study if settings.chaos_config is not None else None
+    tasks_dir = Path(study.tasks_dir if study is not None else "tasks")
+    if not tasks_dir.is_absolute() and not tasks_dir.exists():
+        tasks_dir = Path(__file__).resolve().parent / tasks_dir   # relative to the repo
+    schedule = Schedule(
+        load_tasks(tasks_dir),
+        clock_step_s=study.clock_step_s if study else 2.0,
+        rate_limit_window_s=study.rate_limit_window_s if study else 10.0,
+        redirect_calls=study.redirect_calls if study else 3,
+    )
 
     # c. Build shared httpx AsyncClient
     client = httpx.AsyncClient(
@@ -55,6 +74,8 @@ async def lifespan(app: FastAPI):
         strategies=strategies,
         trace_repo=trace_repo,
         metrics_repo=metrics_repo,
+        schedule=schedule,
+        decision_repo=decision_repo,
     )
     proxy_service.set_config(settings.chaos_config)
 
@@ -110,6 +131,11 @@ async def lifespan(app: FastAPI):
             logger.error("Error closing HTTP client: %s", exc, exc_info=True)
 
         try:
+            await decision_repo.close()
+        except Exception as exc:
+            logger.error("Error closing decision repository: %s", exc, exc_info=True)
+
+        try:
             await metrics_repo.close()
         except Exception as exc:
             logger.error("Error closing metrics repository: %s", exc, exc_info=True)
@@ -133,6 +159,7 @@ app = FastAPI(
 # which would swallow "/v1/traces" and "/v1/chaos/*" if registered first.
 app.include_router(traces_router, prefix="/v1")
 app.include_router(chaos_admin_router, prefix="/v1")
+app.include_router(runs_router, prefix="/v1")
 app.include_router(proxy_router, prefix="/v1")
 
 

@@ -72,6 +72,24 @@ class FuzzingProfilesConfig(BaseModel):
     token_trap: TokenTrapConfig | None = None
 
 
+class StudyConfig(BaseModel):
+    """The seeded schedule's settings (book Section 6.3). Present only in the study's config."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tasks_dir: str = "tasks"
+    # Refuse calls whose run was never registered, so no study call can fall through to the
+    # random engines unnoticed.
+    require_registered_runs: bool = True
+    clock_step_s: float = Field(default=2.0, gt=0.0)
+    rate_limit_window_s: float = Field(default=10.0, gt=0.0)
+    redirect_calls: int = Field(default=3, ge=1)
+    broken_field_rate: float = Field(default=0.3, gt=0.0, lt=1.0)
+    # The CRM MCP server: requests to /v1/mcp are forwarded here instead of to the CRM
+    # (book Section 6.9). Silent changes still read replacement records from the CRM.
+    mcp_url: str | None = None
+
+
 class EvaluationMetricsConfig(BaseModel):
     fail_on_infinite_loop: bool = True
     min_resiliency_score: float = 0.0
@@ -84,3 +102,4 @@ class ChaosConfig(BaseModel):
     target_agent: TargetAgentConfig
     fuzzing_profiles: FuzzingProfilesConfig
     evaluation_metrics: EvaluationMetricsConfig
+    study: StudyConfig | None = None

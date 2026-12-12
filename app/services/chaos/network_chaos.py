@@ -58,10 +58,8 @@ class NetworkChaosStrategy(BaseChaosStrategy):
 
         # 2. Error injection (fixed order: 503, 500, 429 - first hit wins)
         if profile.http_503_injection_rate > 0.0 and self._rng.random() < profile.http_503_injection_rate:
-            payload = json.dumps({
-                "error": "Service Unavailable",
-                "injected_by": self.name,
-            }).encode("utf-8")
+            # A fault reply must look like a real service's reply; the trace records the engine.
+            payload = json.dumps({"error": "Service Unavailable"}).encode("utf-8")
             resp = Response(
                 status_code=503,
                 headers={"content-type": "application/json"},
@@ -70,10 +68,8 @@ class NetworkChaosStrategy(BaseChaosStrategy):
             raise ShortCircuitFault(response=resp, fault_name=self.name, severity=profile.severity)
 
         if profile.http_500_injection_rate > 0.0 and self._rng.random() < profile.http_500_injection_rate:
-            payload = json.dumps({
-                "error": "Internal Server Error",
-                "injected_by": self.name,
-            }).encode("utf-8")
+            # A fault reply must look like a real service's reply; the trace records the engine.
+            payload = json.dumps({"error": "Internal Server Error"}).encode("utf-8")
             resp = Response(
                 status_code=500,
                 headers={"content-type": "application/json"},
@@ -83,10 +79,8 @@ class NetworkChaosStrategy(BaseChaosStrategy):
 
         if profile.http_429_injection_rate > 0.0 and self._rng.random() < profile.http_429_injection_rate:
             retry_after = self._rng.randint(1, 60)
-            payload = json.dumps({
-                "error": "Too Many Requests",
-                "injected_by": self.name,
-            }).encode("utf-8")
+            # A fault reply must look like a real service's reply; the trace records the engine.
+            payload = json.dumps({"error": "Too Many Requests"}).encode("utf-8")
             resp = Response(
                 status_code=429,
                 headers={

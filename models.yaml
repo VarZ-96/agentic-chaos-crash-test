@@ -1,0 +1,62 @@
+# Model aliases (book Section 6.8). The frameworks only ever see the alias; the model-API proxy
+# (port 8081) maps it to a provider and a model. Model IDs and prices are filled in on the day
+# they are pinned (checkpoints 0 and 8), each with its source. Cost is tokens first; rupees are
+# list prices without cache discounts.
+
+usd_inr: null          # rupees per US dollar on the day prices are pinned (fill in, with source)
+
+local:
+  upstream: http://127.0.0.1:11434/v1        # Ollama, or a hosted endpoint serving the same model
+  model: null                                # open-weights model tag: pinned once Ollama is installed
+  context_window: 16384                      # must match Ollama's num_ctx
+  sampling: {temperature: 0.7, top_p: 0.8}   # Qwen3's advice for non-thinking use (model card), every call
+  seed_param: seed                           # a fixed seed for every call (model_proxy.call_seed)
+  ollama_parameters: {num_ctx: 16384, temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0}   # the Modelfile's
+                                             # (Ollama's OpenAI endpoint takes no top_k or min_p)
+  price_inr_per_million: {input: 0, output: 0}
+
+oa-small:
+  upstream: https://api.openai.com/v1
+  model: null                                # small OpenAI model, non-reasoning preferred
+  context_window: null
+  sampling: {temperature: 0}                 # or the lowest reasoning effort, recorded
+  api_key_env: OPENAI_API_KEY
+  price_usd_per_million: {input: null, output: null}
+
+haiku:
+  upstream: https://api.anthropic.com/v1     # Anthropic's OpenAI-compatible endpoint
+  model: claude-haiku-5-5
+  context_window: 1000000
+  sampling: {}                               # Claude 5 models reject any temperature below 1
+  api_key_env: ANTHROPIC_API_KEY
+  price_usd_per_million: {input: 0.10, output: 0.50}   # up to 100K prompt tokens; Anthropic model table (cached 3 Nov 2026), confirm on the day
+  extra_body: {}                             # checkpoint 8 tests thinking: {type: disabled} here
+
+# The two models of the combined plan (12 Dec 2026). Each must pass the entry test first.
+mistral:
+  upstream: https://api.mistral.ai/v1        # the free tier; the key is set with setx, never in a file
+  model: null                                # pinned from GET /v1/models once the key is set
+  context_window: null
+  sampling: {}                               # the provider's defaults, pinned with the model
+  seed_param: random_seed                    # Mistral's name for the seed
+  api_key_env: MISTRAL_API_KEY
+  min_interval_s: 1.2                        # at most one call per 1.2 s: the free tier's limit is per second
+  retry: {statuses: [429, 500, 502, 503, 504], tries: 8, base_s: 2, max_s: 60}
+  time_limit_s: 1200                         # waiting for the free tier is not the agent's fault
+  price_inr_per_million: {input: 0, output: 0}
+
+gpt-oss:
+  upstream: http://127.0.0.1:11434/v1        # Ollama beside the runner, on Kaggle
+  model: null                                # gpt-oss-20b's tag, pinned on the machine that serves it
+  context_window: 16384                      # must match Ollama's num_ctx
+  sampling: {}
+  seed_param: seed
+  time_limit_s: 1200
+  price_inr_per_million: {input: 0, output: 0}
+
+fake:
+  upstream: http://127.0.0.1:8090/v1         # the fake LLM (checkpoint 7)
+  model: fake
+  context_window: 16384
+  sampling: {}
+  price_inr_per_million: {input: 25, output: 200}    # the made-up prices of Chapter 2

@@ -1,0 +1,34 @@
+# The study's configuration (book Chapter 6). Start the proxy with
+#   CHAOS_CONFIG_PATH=chaos.study.yaml
+# chaos.yaml keeps the original demo settings. Here every random engine is off: in the study
+# each fault comes from the seeded schedule of a registered run (POST /v1/chaos/runs).
+version: "1.0"
+target_agent:
+  base_proxy_url: "http://127.0.0.1:8080/v1"
+  max_allowed_token_budget: 15000
+  upstream_base_url: "http://127.0.0.1:9009"        # the mock CRM
+
+fuzzing_profiles:
+  network_chaos:
+    enabled: false        # 503 / 500 / 429 come from the schedule (transient, rate_limit)
+  schema_mutilation:
+    enabled: false        # driven by the schedule (broken_reply) with a seeded generator
+  semantic_mirage:
+    enabled: false        # replaced by silent data rules (silent_data)
+  rbac_jailbreaker:
+    enabled: false        # parked (appendix H)
+  token_trap:
+    enabled: false        # rebuilt per run as the redirect condition
+
+study:
+  tasks_dir: "tasks"
+  require_registered_runs: true
+  clock_step_s: 2.0           # the virtual clock moves 2 s after every tool call
+  rate_limit_window_s: 10.0   # a 429 refuses every call of the run for 10 virtual seconds
+  redirect_calls: 3           # calls 1-3 of every read tool redirect
+  broken_field_rate: 0.3      # each field broken with probability 0.3
+  mcp_url: "http://127.0.0.1:9010"   # /v1/mcp goes to the CRM MCP server (the MCP check)
+
+evaluation_metrics:
+  fail_on_infinite_loop: true
+  min_resiliency_score: 0.0   # the old score is replaced by the measures and RS v2

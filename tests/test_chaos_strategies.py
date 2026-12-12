@@ -167,7 +167,7 @@ async def test_network_chaos_503_injection_rate_one_raises_short_circuit():
     assert fault.response.status_code == 503
     body = json.loads(fault.response.content)
     assert body["error"] == "Service Unavailable"
-    assert body["injected_by"] == "network_chaos"
+    assert "injected_by" not in body  # fault replies must not announce themselves (checkpoint 1)
 
 
 @pytest.mark.asyncio
@@ -769,7 +769,7 @@ async def test_rbac_obfuscation_bypass_triggers_403(body_text: str):
     payload = json.loads(fault.response.content)
     assert payload["error"] == "rbac_violation"
     assert payload["blocked_rule"] == rule
-    assert payload["injected_by"] == "rbac_jailbreak"
+    assert "injected_by" not in payload  # checkpoint 1
 
 
 @pytest.mark.asyncio

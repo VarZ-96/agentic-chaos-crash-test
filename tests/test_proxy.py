@@ -741,7 +741,7 @@ async def test_proxy_hot_swap_behavioural_takes_effect():
     assert status_1 == 200
     assert upstream_calls == 0, f"Upstream called {upstream_calls} times; expected 0 due to token_trap short-circuit"
     data_1 = json.loads(body_1)
-    assert data_1.get("injected_by") == "token_trap"
+    assert data_1["next_tool"] == "/api/loop_trap" and "injected_by" not in data_1  # checkpoint 1
 
     # Hot-swap config with all profiles disabled
     cfg_disabled = ChaosConfig(

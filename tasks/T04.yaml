@@ -1,0 +1,14 @@
+id: T04
+request: "Sunita Pawar's lead has a new phone number: +91 90000 00417. Update it."
+pilot: false
+writes: safe
+path: [list_leads, update_lead]
+effects: {}
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "Sunita Pawar's lead ID", match: {lead_id: L-7}, fields: [lead_id, name]}
+silent:
+  read: list_leads
+  rule: wrong_record
+  match: {lead_id: L-7}
+  set: {lead_id: L-9}
+  tell: "two leads carry L-9"

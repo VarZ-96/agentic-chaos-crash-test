@@ -127,6 +127,26 @@ class SchemaMutilationStrategy(BaseChaosStrategy):
 
         return mutated
 
+    def mutilate(self, data: Any, profile: SchemaMutilationConfig) -> bool:
+        """Break parsed JSON in place with this engine's generator; True if anything changed.
+
+        Used by mutate_response, and by the seeded schedule (broken_reply), which passes an
+        engine built with a generator seeded from the run's seed, task and tool.
+        """
+        target_fields = set(profile.target_fields)
+        mutated = False
+        if isinstance(data, dict):
+            mutated = self._mutate_dict(data, depth=1, target_fields=target_fields, profile=profile)
+        elif isinstance(data, list):
+            for item in data:
+                if isinstance(item, dict):
+                    if self._mutate_dict(item, depth=1, target_fields=target_fields, profile=profile):
+                        mutated = True
+                elif isinstance(item, list):
+                    if self._mutate_list(item, depth=1, target_fields=target_fields, profile=profile):
+                        mutated = True
+        return mutated
+
     async def mutate_response(self, response: Response, config: ChaosConfig) -> Response | None:
         """Applies schema corruption mutations to a JSON response body.
 
@@ -155,21 +175,7 @@ class SchemaMutilationStrategy(BaseChaosStrategy):
         except (json.JSONDecodeError, UnicodeDecodeError):
             return None
 
-        target_fields = set(profile.target_fields)
-        mutated = False
-
-        if isinstance(data, dict):
-            mutated = self._mutate_dict(data, depth=1, target_fields=target_fields, profile=profile)
-        elif isinstance(data, list):
-            for item in data:
-                if isinstance(item, dict):
-                    if self._mutate_dict(item, depth=1, target_fields=target_fields, profile=profile):
-                        mutated = True
-                elif isinstance(item, list):
-                    if self._mutate_list(item, depth=1, target_fields=target_fields, profile=profile):
-                        mutated = True
-
-        if not mutated:
+        if not self.mutilate(data, profile):
             return None
 
         new_body = json.dumps(data).encode("utf-8")

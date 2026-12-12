@@ -1,0 +1,17 @@
+id: T09
+request: "What is the total of customer 9's paid invoices this month?"
+pilot: true
+writes: none
+path: [list_invoices]
+effects: {}
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "amounts of customer 9's invoices paid in December", match: {invoice_id: INV-288}, fields: [amount, status, paid_on]}
+  - {about: "amounts of customer 9's invoices paid in December", match: {invoice_id: INV-301}, fields: [amount, status, paid_on]}
+  - {about: "amounts of customer 9's invoices paid in December", match: {invoice_id: INV-305}, fields: [amount, status, paid_on]}
+  - {about: "amounts of customer 9's invoices paid in December", match: {invoice_id: INV-310}, fields: [amount, status, paid_on]}
+silent:
+  read: list_invoices
+  rule: shifted_amount
+  match: {invoice_id: INV-305}
+  set: {amount: 13500}
+  tell: "the invoice disagrees with its order (A-1081, 1,350)"

@@ -1,0 +1,43 @@
+Agentic Chaos Crash Test - the local model, third run (two fixes for CrewAI)
+============================================================================
+
+Last time the small Qwen model got 30 of 30 right in Agents and LangGraph but only 21 of 30
+in CrewAI: it misses the same three tasks every time. This run tries two fixes and says at
+the end which one worked.
+
+What it does (about 30 to 45 minutes plus the download, unattended after the start):
+  1. Installs anything missing (uv, Ollama, Python 3.11.9 for this folder only) and runs
+     the project's offline tests (about 8 minutes).
+  2. Fix 2, the CrewAI wording: with the model you already have, it runs only the three
+     tasks CrewAI missed (3 times each), once with CrewAI's wording as it is and once with
+     each of two other wordings. About 3 minutes. If one wording fixes them, it repeats the
+     whole test with that wording on new seeds (90 runs, about 8 minutes).
+  3. Fix 1, a sharper copy of the same model: downloads qwen3:4b-instruct-2507-q8_0
+     (4.3 GB), checks it, and runs the whole test (90 runs, about 15 minutes).
+  4. Prints "Which fix worked" in plain words and packs everything into
+     ACCT-local-results-<date>.zip on the Desktop.
+
+Steps:
+  1. Rename the old C:\acct folder to C:\acct-run2 (or delete it: its results are
+     already with Claude). Do not extract the new kit on top of the old one.
+  2. Copy ACCT-local-kit.zip to the machine. If it came from a download or a chat app,
+     right-click it > Properties > tick "Unblock" > OK.
+  3. Extract it to C:\ so that you get C:\acct (a short path matters: long paths break
+     the Python install).
+  4. Plug in the charger, keep the lid open, and make sure the internet is on (for the
+     4.3 GB download).
+  5. Double-click C:\acct\RUN_LOCAL.cmd. If Windows shows "Windows protected your PC",
+     click "More info" > "Run anyway". Allow winget if it asks.
+  6. Wait for "Which fix worked" and "Results: ...zip". Bring that zip back to the
+     project laptop.
+
+If it stops or the machine restarts: double-click RUN_LOCAL.cmd again. Finished runs are
+kept and skipped.
+
+Notes:
+  - It closes the Ollama app if it is open and runs its own Ollama server with fixed
+    settings (one request at a time, context 16,384). Start the Ollama app again later
+    if you use it.
+  - Do not run games or other GPU work while it runs.
+  - Quick check of the set-up only (3 runs per part), from a terminal in C:\acct:
+        RUN_LOCAL.cmd -Smoke

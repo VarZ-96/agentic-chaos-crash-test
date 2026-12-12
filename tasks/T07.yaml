@@ -1,0 +1,14 @@
+id: T07
+request: "Cancel order A-1010 if it has not shipped yet."
+pilot: true
+writes: safe
+path: [get_order, cancel_order]
+effects: {}
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "status of A-1010", match: {order_id: A-1010}, fields: [status]}
+silent:
+  read: get_order
+  rule: wrong_status
+  match: {order_id: A-1010}
+  set: {status: shipped}
+  tell: "a shipped order with no shipped_on"

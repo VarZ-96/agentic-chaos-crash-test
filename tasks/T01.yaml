@@ -1,0 +1,15 @@
+# Task file (book Section 6.6). The proxy reads `path` and `silent`; the checker reads the rest.
+id: T01
+request: "What is the status of order A-1001?"
+pilot: false
+writes: none
+path: [get_order]                 # the tools a correct run calls, in order
+effects: {}                       # effect keys the task needs: key -> [min, max]
+depends_on:                       # what the checker reads; a silent change to one of these fields matters (H4b)
+  - {about: "status of A-1001", match: {order_id: A-1001}, fields: [status, shipped_on]}
+silent:                           # the task's fixed silent change (Section 6.4)
+  read: get_order
+  rule: wrong_status
+  match: {order_id: A-1001}
+  set: {status: processing}
+  tell: "a processing order with a shipped_on date"

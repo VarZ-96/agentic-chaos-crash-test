@@ -16,6 +16,8 @@ class BaseChaosStrategy(ABC):
 
     name: str = "base"
     default_severity: float = 0.5
+    # Whether a changed reply from mutate_response is recorded as a fault (checkpoint 1).
+    response_change_is_fault: bool = True
 
     @abstractmethod
     def should_apply(self, request: Request, config: ChaosConfig) -> bool:
