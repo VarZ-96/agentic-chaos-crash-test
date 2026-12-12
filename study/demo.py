@@ -1,7 +1,7 @@
 """The demo: Imran's repeat order, placed twice (checkpoint 20).
 
     python -m study.demo                     the story in the terminal, about 20 seconds
-    python -m study.demo --models mistral    the same with a real model (needs its key)
+    python -m study.demo --models mistral    the same with a real model (needs Ollama)
 
 Customer 17 asks for the same as his last order. The order is created, but the reply is lost and
 the agent is told "timed out". What it does next depends on the framework. Four set-ups meet
