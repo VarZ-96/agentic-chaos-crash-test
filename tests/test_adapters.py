@@ -51,7 +51,7 @@ def drive(stack, run_id, framework: str, profile: str, task: str, condition: str
     stack.new_run(run, task, condition, seed)
     stack.fake.app.state.seen.clear()
     prof = PROFILES[profile]
-    with make_tools(run, proxy_url=proxy_url or stack.proxy_url, a4=prof.a4, a5=prof.a5) as ts:
+    with make_tools(run, proxy_url=proxy_url or stack.proxy_url, a4=prof.a4, a5=prof.a5, key=prof.key) as ts:
         endpoint = ModelEndpoint(alias, model_url or stack.model_url(run), 16384)
         result = run_agent(framework, prof, TASKS[task].request, ts, endpoint)
         calls = list(ts.calls)

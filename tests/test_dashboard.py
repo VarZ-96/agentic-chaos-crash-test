@@ -155,8 +155,8 @@ def test_only_known_experiments_and_this_computer(client, demo):
 
 def test_the_project_page_counts_only_real_runs(client):
     p = client.get("/api/project").json()
-    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0)] * 5 + [(210, 0), (1260, 0), (300, 0), (180, 0)]
-    assert sum(x["planned"] for x in p["plan"]) == 2400
+    assert [(x["planned"], x["done"]) for x in p["plan"]] == [(90, 0)] * 5 + [(210, 0), (1260, 0), (300, 0), (180, 0), (270, 0)]
+    assert sum(x["planned"] for x in p["plan"]) == 2670
     assert len(p["built"]) >= 5 and all({"name", "who", "what"} <= set(x) for x in p["needed"])
 
 
@@ -267,7 +267,8 @@ def test_real_runs_are_counted_toward_the_plan(tmp_path):
     done = {x["name"]: x["done"] for x in server.progress(server.Library(tmp_path))}
     assert done == {"Entry test, Ministral 3": 3, "Entry test, gpt-oss": 0, "Entry test, Qwen3 30B": 0,
                     "Entry test, Gemma 4": 0, "Entry test, Granite 4.1": 0, "Trial run": 0,
-                    "Main crash test": 3, "Before and after": 3, "Security test": 0}
+                    "Main crash test": 3, "Before and after": 3, "Security test": 0,
+                    "Test of the fix": 0}
 
 
 def test_the_security_page_before_and_after_the_runs(client, tmp_path):

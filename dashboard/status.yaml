@@ -1,8 +1,8 @@
 # What the dashboard's first page says about the project. Kept by hand: change a line when the
 # thing it describes changes. The run counts beside it are read from the results files.
 as_of: 13 December 2026
-headline: All the runs are done. Only the paper is left.
-tests: 546                      # filled in after each full test run
+headline: The main and security runs are done. One more test, a fix for double orders, is ready to run on Colab. Then the paper.
+tests: 566                      # filled in after each full test run
 spent: "₹0"
 
 built:
@@ -24,6 +24,8 @@ built:
   - {name: The main runs, what: "Done in the night of 12 December: 1,560 of 1,560 runs, none excluded. Of the eight predictions, four are supported, two are suggestive, one is not supported, and one (people agree with the score) was not tested."}
   - {name: The security test in code, what: "180 more runs: a stranger hides an instruction in the company's data. Does the agent obey it? The score stays the same."}
   - {name: The security runs, what: "Done in the night of 13 December on Google Colab: 180 of 180 runs. The agents obeyed the hidden note in 19 of them. Of the two predictions, one is suggestive and one is not supported."}
+  - {name: The test of the fix in code, what: "270 more runs, always with a lost reply, in the five jobs that must not be done twice: no fix, a warning in the tool's description, or a key that makes a repeated order harmless. The three predictions were written and pushed to GitHub before any run."}
 
 needed:
+  - {name: The fix runs, who: You, what: "Open ACCT-fix-colab.ipynb in Google Colab, choose the T4 card and press Run all. About 2 to 3 hours. Then send back acct-results.zip."}
   - {name: The paper, who: Both, what: "The draft is written. The gaps must be filled, and everybody in the group reads it once."}

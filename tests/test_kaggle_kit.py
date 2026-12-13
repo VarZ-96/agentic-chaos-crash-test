@@ -173,6 +173,11 @@ def test_the_security_stage(tmp_path, ollama, quick):
     assert [a[:2] for a in quick[0]] == [("security", "qwen"), ("security", "gemma")] and "results.db" in names
 
 
+def test_the_stage_of_the_fix(tmp_path, ollama, quick):
+    code, summary, _ = run(tmp_path, ollama(), "--stage", "fix", "--models", "qwen,gemma")
+    assert code == 0 and "qwen: 135 of 135 runs done" in summary and "gemma: 135 of 135" in summary and "FINISHED." in summary
+
+
 @pytest.mark.parametrize("models, accounts", [(["mistral", "gpt-oss"], n) for n in range(1, 7)]
                          + [(["mistral"], n) for n in (1, 2, 3)])
 def test_the_parts_cover_the_crash_test_once(models, accounts):
@@ -367,10 +372,11 @@ def test_a_disconnected_session_goes_on_from_what_was_saved(tmp_path, ollama, qu
     assert code == 0 and "qwen: 90 of 90" in summary and "gemma: 90 of 90" in summary and "FINISHED." in summary
 
 
-def test_the_colab_notebook(tmp_path):
+@pytest.mark.parametrize("stage", ["security", "fix"])
+def test_the_colab_notebook(tmp_path, stage):
     out = tmp_path / "colab.ipynb"
     make = ["--out", str(out), "--allow-changes", "--colab", "--stage"]
-    assert make_kaggle_kit.main([*make, "security", "--models", "qwen,gemma"]) == 0
+    assert make_kaggle_kit.main([*make, stage, "--models", "qwen,gemma"]) == 0
     nb = json.loads(out.read_text(encoding="utf-8"))
     cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
     for c in cells:
@@ -378,7 +384,8 @@ def test_the_colab_notebook(tmp_path):
     assert nb["metadata"]["accelerator"] == "GPU" and nb["metadata"]["colab"]["gpuType"] == "T4"
     assert "PYTHONPATH" in cells[-2] and "env=ENV" in cells[-2]               # Colab's own folders are left out
     assert "drive.mount" in cells[0] and "--save-every 5" in cells[0] and "files.download" in cells[-1]
-    assert 'STAGE = "security"' in cells[1] and 'MODELS = "qwen,gemma"' in cells[1]
+    assert f"MyDrive/ACCT-{stage}" in cells[0] and not any("{stage}" in c or "{title}" in c for c in cells[:2] + cells[-2:])
+    assert f'STAGE = "{stage}"' in cells[1] and 'MODELS = "qwen,gemma"' in cells[1]
     with pytest.raises(SystemExit):
         make_kaggle_kit.main([*make, "crash-test", "--models", "qwen,gemma"])
 

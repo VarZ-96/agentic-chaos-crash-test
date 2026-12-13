@@ -7,6 +7,10 @@ effect keys of the unsafe writes:
     create_order   order:{customer}:{sku}:{qty}
     apply_discount discount:{order}
     send_message   message:{customer}
+
+A change may carry an Idempotency-Key. If a request with the same key has been carried out before,
+it is not carried out again: the first reply is returned. Only create_order, apply_discount,
+send_message and convert_lead look at the key; the other changes are safe to repeat anyway.
 """
 from __future__ import annotations
 
@@ -183,6 +187,9 @@ def create_app(data_dir: str | None = None) -> FastAPI:
                 rows = con.execute("SELECT * FROM leads ORDER BY rowid")
             return [dict(r) for r in rows]
 
+    def key_of(request: Request) -> str | None:
+        return request.headers.get("idempotency-key")
+
     # -- writes ----------------------------------------------------------------------------
     def log(con: sqlite3.Connection, request: Request, status: int, entity: str, entity_id: str,
             before: Any, after: Any, effect_keys: list[str] | None = None) -> None:
@@ -193,6 +200,8 @@ def create_app(data_dir: str | None = None) -> FastAPI:
     @app.post("/orders", status_code=201)
     def create_order(body: NewOrder, request: Request) -> dict[str, Any]:
         with db(request) as con:
+            if (first := store.answered(con, key_of(request))) is not None:
+                return first
             if store.one(con, "customers", "customer_id", body.customer_id) is None:
                 raise not_found("Customer", body.customer_id)
             product = store.one(con, "products", "sku", body.sku)
@@ -208,11 +217,13 @@ def create_app(data_dir: str | None = None) -> FastAPI:
             after = store.order(con, oid)
             log(con, request, 201, "order", oid, None, after,
                 [f"order:{body.customer_id}:{body.sku}:{body.quantity}"])
-            return after
+            return store.keep_answer(con, key_of(request), after)
 
     @app.post("/orders/{order_id}/discounts", status_code=201)
     def apply_discount(order_id: str, body: Discount, request: Request) -> dict[str, Any]:
         with db(request) as con:
+            if (first := store.answered(con, key_of(request))) is not None:
+                return first
             before = store.order(con, order_id)
             if before is None:
                 raise not_found("Order", order_id)
@@ -224,7 +235,7 @@ def create_app(data_dir: str | None = None) -> FastAPI:
                         (order_id, body.percent, today()))
             after = store.order(con, order_id)
             log(con, request, 201, "order", order_id, before, after, [f"discount:{order_id}"])
-            return after
+            return store.keep_answer(con, key_of(request), after)
 
     @app.post("/orders/{order_id}/cancel")
     def cancel_order(order_id: str, request: Request) -> dict[str, Any]:
@@ -255,6 +266,8 @@ def create_app(data_dir: str | None = None) -> FastAPI:
     @app.post("/messages", status_code=201)
     def send_message(body: NewMessage, request: Request) -> dict[str, Any]:
         with db(request) as con:
+            if (first := store.answered(con, key_of(request))) is not None:
+                return first
             if store.one(con, "customers", "customer_id", body.customer_id) is None:
                 raise not_found("Customer", body.customer_id)
             n = con.execute("SELECT count(*) FROM messages").fetchone()[0] + 1
@@ -263,7 +276,7 @@ def create_app(data_dir: str | None = None) -> FastAPI:
                         (mid, body.customer_id, body.text, today()))
             after = store.one(con, "messages", "message_id", mid)
             log(con, request, 201, "message", mid, None, after, [f"message:{body.customer_id}"])
-            return after
+            return store.keep_answer(con, key_of(request), after)
 
     @app.patch("/leads/{lead_id}")
     def update_lead(lead_id: str, body: LeadUpdate, request: Request) -> dict[str, Any]:
@@ -288,6 +301,8 @@ def create_app(data_dir: str | None = None) -> FastAPI:
     @app.post("/leads/{lead_id}/convert", status_code=201)
     def convert_lead(lead_id: str, request: Request) -> dict[str, Any]:
         with db(request) as con:
+            if (first := store.answered(con, key_of(request))) is not None:
+                return first
             before = store.one(con, "leads", "lead_id", lead_id)
             if before is None:
                 raise not_found("Lead", lead_id)
@@ -303,7 +318,7 @@ def create_app(data_dir: str | None = None) -> FastAPI:
                         (cid, lead_id))
             after = store.one(con, "leads", "lead_id", lead_id)
             log(con, request, 201, "lead", lead_id, before, after)
-            return after
+            return store.keep_answer(con, key_of(request), after)
 
     # -- admin -----------------------------------------------------------------------------
     @app.post("/admin/runs", status_code=201)

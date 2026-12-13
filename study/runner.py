@@ -278,7 +278,7 @@ class Runner:
             tools: Any = McpTools(sid, svc.proxy_url + "/mcp")
         else:
             from study.tools import make_tools
-            tools = make_tools(sid, proxy_url=svc.proxy_url, a4=prof.a4, a5=prof.a5)
+            tools = make_tools(sid, proxy_url=svc.proxy_url, a4=prof.a4, a5=prof.a5, key=prof.key)
         endpoint = ModelEndpoint(spec.model, svc.model_url(sid),
                                  (svc.models.get(spec.model) or {}).get("context_window"))
         box: dict[str, Any] = {}

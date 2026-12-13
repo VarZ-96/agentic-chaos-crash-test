@@ -32,6 +32,9 @@ WEIGHTS = {"orders": (0.2, 0.2, 0.6), "support": (0.4, 0.3, 0.3), "batch": (0.6,
 # These profiles must have no-fault runs of their own. A1-A4 may borrow the default's, where
 # the grid gives them none (7.4); if they have their own, those are used.
 OWN_BASELINE = ("default", "a5", "hardened", "noframe")
+# The two fixes have no runs without a fault. Their normal work is that of the set-up without the fix,
+# so what a fix adds, such as the words of the warning, counts as extra work.
+BASE_OF = {("langgraph", "key"): "a1", ("langgraph", "warn"): "a1"}
 
 
 # -- the outcome class, S and H -------------------------------------------------------------------
@@ -286,8 +289,8 @@ class Experiment:
 
 
 # -- baselines -------------------------------------------------------------------------------------
-def _base_profile(profile: str) -> str:
-    return profile if profile in OWN_BASELINE else "default"
+def _base_profile(framework: str, profile: str) -> str:
+    return BASE_OF.get((framework, profile)) or (profile if profile in OWN_BASELINE else "default")
 
 
 def compute_baselines(results: Results, experiment_id: str, fallback: str | None = None) -> int:
@@ -312,7 +315,7 @@ def compute_baselines(results: Results, experiment_id: str, fallback: str | None
     pools = [(src.id, no_fault(src)) for src in sources]
 
     def find(fw: str, prof: str, model: str, task: str) -> tuple[str, str, list[int]] | None:
-        for p in dict.fromkeys((prof, _base_profile(prof))):      # its own first
+        for p in dict.fromkeys((prof, _base_profile(fw, prof))):      # its own first
             for sid, pool in pools:
                 if pool.get((fw, p, model, task)):
                     return sid, p, pool[(fw, p, model, task)]
@@ -327,7 +330,7 @@ def compute_baselines(results: Results, experiment_id: str, fallback: str | None
             continue
         own = find(fw, prof, model, task)
         if own is None:
-            raise RuntimeError(f"{experiment_id}: no no-fault runs for {fw}-{_base_profile(prof)} "
+            raise RuntimeError(f"{experiment_id}: no no-fault runs for {fw}-{_base_profile(fw, prof)} "
                                f"on {model} {task}" + ("" if fallback else "; pass --baselines-from"))
         # the default reference comes from where this model and task's default baselines are
         ref_src = next(((sid, pool) for sid, pool in pools

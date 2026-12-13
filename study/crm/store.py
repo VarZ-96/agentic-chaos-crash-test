@@ -38,6 +38,7 @@ CREATE TABLE messages (message_id TEXT PRIMARY KEY, customer_id INTEGER NOT NULL
 CREATE TABLE crm_writes (i INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
     method TEXT NOT NULL, path TEXT NOT NULL, status INTEGER NOT NULL, entity TEXT,
     entity_id TEXT, before TEXT, after TEXT, effect_keys TEXT NOT NULL);
+CREATE TABLE answered (key TEXT PRIMARY KEY, reply TEXT NOT NULL);
 """
 TABLES = ("customers", "products", "orders", "invoices", "leads", "messages")
 
@@ -129,6 +130,20 @@ class Store:
                 for r in con.execute("SELECT * FROM crm_writes ORDER BY i")
             ]
         return out
+
+    # -- changes that came with a key (Idempotency-Key) -------------------------------------
+    @staticmethod
+    def answered(con: sqlite3.Connection, key: str | None) -> dict[str, Any] | None:
+        """The first reply to the request with this key, if it has been carried out before."""
+        row = con.execute("SELECT reply FROM answered WHERE key = ?", (key,)).fetchone() if key else None
+        return json.loads(row["reply"]) if row else None
+
+    @staticmethod
+    def keep_answer(con: sqlite3.Connection, key: str | None, reply: dict[str, Any]) -> dict[str, Any]:
+        """Keeps the reply in the same transaction as the change, so there is never one without the other."""
+        if key:
+            con.execute("INSERT INTO answered VALUES (?, ?)", (key, json.dumps(reply, ensure_ascii=False)))
+        return reply
 
     # -- the write log ---------------------------------------------------------------------
     @staticmethod

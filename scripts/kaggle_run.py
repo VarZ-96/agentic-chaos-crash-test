@@ -18,13 +18,14 @@ round2      after the first entry test, which only qwen passed: the trial run wi
 trial       210 runs on one model, to find technical problems; not used in the paper.
 crash-test  the main crash test and both before-and-after tests, 780 runs a model.
 security    the security test: a hidden instruction in the company's data, 90 runs a model.
+fix         the test of a fix for changes made twice (study/fix.py), 135 runs a model.
 
 No run starts after --hours, because Kaggle ends a session after 12 hours and an unfinished
 session keeps no output. Everything is packed into acct-results.zip. To go on in a new session,
 add that session's output to the notebook (Add Input); the runs already done are not repeated.
 
-The security test may also run on one card, for example Google Colab's free T4: it is compared only
-with itself, so it needs one kind of card for all its 180 runs, not the two cards of the main test.
+The security test and the test of the fix may also run on one card, for example Google Colab's free T4: each is compared only
+with itself, so it needs one kind of card for all its runs, not the two cards of the main test.
 Colab can disconnect at any time, so there --save-every packs the work so far every few minutes.
 
 The crash test can be shared between the group's accounts with --part: a model, or a model and one
@@ -60,7 +61,8 @@ CANDIDATES = ("mistral", "gpt-oss", "qwen")          # the order is the rule: fi
 NEEDED = 2
 FIRST_ROUND = ("qwen",)                              # what the entry test of 12 Dec 2026 gave
 SECOND_ROUND = ("gemma", "granite")                  # fixed after it, before either of them ran; there is no third
-GRID_SEED = {"entry": 7, "round2": 11, "trial": 11, "crash-test": 12, "security": 13}
+GRID_SEED = {"entry": 7, "round2": 11, "trial": 11, "crash-test": 12, "security": 13, "fix": 14}
+ONE_CARD = ("security", "fix")
 OLLAMA_VERSION = "0.40.22"
 OLLAMA_TAR = (f"https://github.com/ollama/ollama/releases/download/v{OLLAMA_VERSION}/ollama-linux-amd64.tar.zst",
               "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2")
@@ -396,7 +398,7 @@ class Saver:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", required=True, choices=list(GRID_SEED))
-    ap.add_argument("--models", default="", help="for trial, crash-test and security: the models that passed")
+    ap.add_argument("--models", default="", help="for every later stage: the models that passed")
     ap.add_argument("--part", default="", help="for a shared crash test: this account's part, e.g. mistral:1,mistral:2")
     ap.add_argument("--hours", type=float, default=10.5, help="no run starts after this")
     ap.add_argument("--save-every", type=float, default=0, help="pack the work so far every so many minutes")
@@ -424,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Stop(f"Set MODELS to the models that passed the entry test, from: {', '.join(known)}")
         shares(args.part, args.stage, models)                # a wrong part is refused before any download
         restore(args.inputs, data)
-        proc = start_ollama(args.ollama, args.scratch, data / "ollama.log", one_card=args.stage == "security")
+        proc = start_ollama(args.ollama, args.scratch, data / "ollama.log", one_card=args.stage in ONE_CARD)
         with Saver(data, args.out, args.stage, args.save_every):
             if args.stage == "entry":
                 lines = entry(args.ollama, cfgs, data, args.scratch, left)

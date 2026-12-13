@@ -11,8 +11,8 @@ made with different copies are not joined.
 
     python scripts/make_kaggle_kit.py --stage security --models qwen,gemma --colab --out ..\\ACCT-security-colab.ipynb
 
-The third form is for Google Colab, where the security test can run on one free T4 card. It keeps
-the results in the folder ACCT-security of the user's Google Drive and goes on from there.
+The third form is for Google Colab, where the security test and the test of the fix can run on one free T4 card. It
+keeps the results in a folder of the user's Google Drive, ACCT-security or ACCT-fix, and goes on from there.
 
 The code goes in as a compressed copy of the files git knows, with MANIFEST.txt naming the commit
 and a SHA-256 for every file, so every result can be tied to the exact code. It refuses to build
@@ -51,12 +51,12 @@ If the summary at the end says NOT FINISHED: press *Add Input*, pick this notebo
 and save and run it again. It goes on where it stopped.
 """
 COLAB_INTRO = """\
-# Agentic Chaos Crash Test: the security test on Google Colab
+# Agentic Chaos Crash Test: {title} on Google Colab
 
 1. Menu **Runtime**, **Change runtime type**: choose **T4 GPU**, press *Save*.
 2. Menu **Runtime**, **Run all**.
 3. Google asks whether this notebook may use your Google Drive: **allow it**. The results are saved there
-   every five minutes, in the folder *ACCT-security*.
+   every five minutes, in the folder *ACCT-{stage}*.
 4. Keep this tab open and the laptop awake and plugged in. Look at it now and then: if Colab asks
    whether you are still there, click it.
 
@@ -70,17 +70,18 @@ if not shutil.which("nvidia-smi") or subprocess.run(["nvidia-smi", "-L"], captur
     raise SystemExit("No GPU yet. Menu Runtime, Change runtime type, T4 GPU, Save. Then Runtime, Run all.")
 from google.colab import drive
 drive.mount("/content/drive")
-KEEP = "/content/drive/MyDrive/ACCT-security"
+KEEP = "/content/drive/MyDrive/ACCT-{stage}"
 os.makedirs(KEEP, exist_ok=True)
 os.environ["ACCT_SCRATCH"] = "/content/acct"
 os.environ["ACCT_ARGS"] = f"--scratch /content/acct --inputs {KEEP} --out {KEEP}/acct-results.zip --save-every 5"
 '''
+COLAB_TITLE = {"security": "the security test", "fix": "the test of the fix"}        # what one card may do
 COLAB_END = '''\
 from google.colab import files
-files.download(KEEP + "/acct-results.zip")     # the same file is in your Google Drive, folder ACCT-security
+files.download(KEEP + "/acct-results.zip")     # the same file is in your Google Drive, folder ACCT-{stage}
 '''
 SETTINGS = '''\
-STAGE = "{stage}"      # entry, round2 (trial run and two more candidates), trial, crash-test or security
+STAGE = "{stage}"      # entry, round2 (trial run and two more candidates), trial, crash-test, security or fix
 MODELS = "{models}"          # only for the later stages: the models that passed, e.g. "mistral,gpt-oss"
 PART = "{part}"            # only when several accounts share the crash test, e.g. "mistral:1"
 '''
@@ -167,13 +168,15 @@ def notebook(code: bytes, stage: str = "entry", models: str = "", part: str = ""
     if part:
         intro = intro.replace("**acct-results.zip**", "the **acct-results-...zip** file")
     if colab:
-        cells = [cell("markdown", COLAB_INTRO), cell("code", COLAB_START)]
+        def named(text: str) -> str:
+            return text.replace("{stage}", stage).replace("{title}", COLAB_TITLE[stage])
+        cells = [cell("markdown", named(COLAB_INTRO)), cell("code", named(COLAB_START))]
     else:
         cells = [cell("markdown", intro)]
     return {"cells": [*cells, cell("code", SETTINGS.format(stage=stage, models=models, part=part)),
                       cell("code", "# The project's code, compressed. Nothing to change here.\n"
                                    f'KIT = """\n{packed}\n"""\n'),
-                      cell("code", RUN), *([cell("code", COLAB_END)] if colab else [])],
+                      cell("code", RUN), *([cell("code", named(COLAB_END))] if colab else [])],
             "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                          "language_info": {"name": "python"},
                          **({"accelerator": "GPU", "colab": {"gpuType": "T4", "provenance": []}} if colab else {}),
@@ -187,19 +190,19 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT.parent / "ACCT-kaggle.ipynb",
                     help="the notebook; with --accounts, the folder for the notebooks is made beside it")
-    ap.add_argument("--stage", default="entry", choices=["entry", "round2", "trial", "crash-test", "security"])
-    ap.add_argument("--models", default="", help="for trial, crash-test and security: the models that passed")
+    ap.add_argument("--stage", default="entry", choices=["entry", "round2", "trial", "crash-test", "security", "fix"])
+    ap.add_argument("--models", default="", help="for every later stage: the models that passed")
     ap.add_argument("--accounts", type=int, default=1, help="share the crash test between so many accounts")
     ap.add_argument("--colab", action="store_true", help="for Google Colab: one card, results in Google Drive")
     ap.add_argument("--allow-changes", action="store_true", help="for tests: files not yet in git are used as they are")
     args = ap.parse_args(argv)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     if (args.stage in ("entry", "round2")) == bool(models):
-        ap.error("--models goes with --stage trial, crash-test or security, and they need it")
+        ap.error("--models goes with every stage after the entry test, and they need it")
     if args.accounts > 1 and args.stage != "crash-test":
         ap.error("only the crash test is shared between accounts")
-    if args.colab and args.stage != "security":
-        ap.error("only the security test may run on Colab's one card")
+    if args.colab and args.stage not in COLAB_TITLE:
+        ap.error("only the security test and the test of the fix may run on Colab's one card")
     code, commit, n = kit()
     if commit.endswith("changes") and not args.allow_changes:
         print("Not built: there are changes that are not in git. Commit them first, so that the "

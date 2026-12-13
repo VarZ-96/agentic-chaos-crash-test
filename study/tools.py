@@ -7,9 +7,15 @@ make_tools() builds the plain Python functions the three frameworks wrap, and th
 The tool layer does not retry and does not catch its own errors: what happens after a
 ToolError is exactly what is being compared. The one exception is ablation A4, a single safe
 retry of reads, identical in all three frameworks.
+
+With key=True (the test of the fix, study/fix.py) every change that is not safe to repeat carries an
+Idempotency-Key. It is made from the job and the request itself, so a repeated request has the same
+key, and the CRM answers it with its first reply instead of making the change again. The model sees
+nothing of this.
 """
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import threading
@@ -132,6 +138,13 @@ def build_request(spec: ToolSpec, args: dict[str, Any]) -> tuple[str, str, dict,
     return spec.method, path, {}, (rest or None)
 
 
+def request_key(run_id: str, method: str, path: str, body: dict[str, Any] | None) -> str:
+    """The key of a request: the same job and the same request give the same key (10 and 10.0 too)."""
+    same = {k: float(v) if isinstance(v, (int, float)) else v for k, v in (body or {}).items()}
+    text = json.dumps([run_id, method, path, same], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+
+
 def make_function(spec: ToolSpec, impl: Callable[[ToolSpec, dict[str, Any]], Any], *,
                   is_async: bool = False, a5: bool = False) -> Callable[..., Any]:
     """A function with the tool's real name, signature and docstring, which frameworks read."""
@@ -225,7 +238,7 @@ def error_message(spec: ToolSpec, r: httpx.Response) -> str:
 
 
 def make_tools(run_id: str, *, proxy_url: str = PROXY_URL, a4: bool = False, a5: bool = False,
-               client: httpx.Client | None = None) -> ToolSet:
+               key: bool = False, client: httpx.Client | None = None) -> ToolSet:
     """One set of functions per run, with the run ID baked in (closures, not globals), so it
     reaches the proxy even if a framework runs tools in another thread."""
     http = client or httpx.Client(timeout=TIMEOUT_S)
@@ -237,6 +250,8 @@ def make_tools(run_id: str, *, proxy_url: str = PROXY_URL, a4: bool = False, a5:
         headers = {"X-Chaos-Session": run_id, "X-Chaos-Tool": spec.name}
         if waited is not None:
             headers["X-Chaos-Waited"] = f"{waited:g}"
+        if key and spec.repeat != "yes":
+            headers["Idempotency-Key"] = request_key(run_id, method, path, body)
         return http.request(method, proxy_url + path, params=params or None, json=body,
                             headers=headers, timeout=TIMEOUT_S)
 

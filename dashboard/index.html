@@ -224,7 +224,7 @@ const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
 
 /* ---------- names, the same words as the guide ---------- */
 const FW = {langgraph:"LangGraph", crewai:"CrewAI", agents:"OpenAI Agents SDK"};
-const PROFILE = {default:"as shipped", a1:"shows errors to the model", noframe:"without its own instruction", a2:"neutral error text", a3:"15 steps at most", a4:"safe retry of reads", a5:"warning on write tools", hardened:"all fixes together"};
+const PROFILE = {default:"as shipped", a1:"shows errors to the model", noframe:"without its own instruction", key:"a key with each order, message and discount", warn:"a warning in the tool's description", a2:"neutral error text", a3:"15 steps at most", a4:"safe retry of reads", a5:"warning on write tools", hardened:"all fixes together"};
 const COND = {
   none:["Nothing broken","A normal day, for comparison."],
   transient:["Temporary error","A tool fails once with a server error."],

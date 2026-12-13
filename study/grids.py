@@ -20,6 +20,11 @@ The security test of 13 Dec 2026, planned after the main results were known and 
     expand("security", models=["qwen", "gemma"])           -> 180 (90 a model), every job with a
         hidden note in the record it reads; each of the three seeds has its own wording
 
+The test of a fix for changes made twice, also of 13 Dec 2026 and reported apart (study/fix.py):
+
+    expand("fix", models=["qwen", "gemma"])                -> 270 (135 a model): a lost reply in the
+        five jobs that must not be repeated, with no fix, with a warning and with a key
+
 Every grid is a plain list, so its size can be checked against Section 3.7 before a run
 starts, and the run IDs against the regular expression of Section 7.2.
 """
@@ -34,12 +39,13 @@ FRAMEWORKS = ("langgraph", "crewai", "agents")
 TASKS = tuple(f"T{i:02d}" for i in range(1, 11))
 PILOT_TASKS = ("T02", "T03", "T05", "T07", "T08", "T09")
 WORDING_TASKS = ("T05", "T07", "T09")      # the local 4B's CrewAI misses (11 Dec 2026)
+UNSAFE_TASKS = ("T02", "T03", "T05", "T06", "T08")     # an order, a message or a discount: not to be done twice
 FAULTS = ("transient", "rate_limit", "broken_reply", "silent_data", "redirect", "lost_ack")
 PILOT_CONDITIONS = ("none", "transient", "silent_data", "lost_ack")
 A1_CONDITIONS = ("none", "transient", "rate_limit", "lost_ack")   # the faults that raise tool errors
 STUDY_MODELS = ("local", "oa-small", "haiku", "mistral", "gpt-oss", "qwen", "gemma", "granite")
 KINDS = ("qualify", "pilot", "pilot-extra", "main", "ablation", "sweep", "mcp",
-         "wording", "requalify", "trial", "crash-test", "demo", "security")
+         "wording", "requalify", "trial", "crash-test", "demo", "security", "fix")
 TRIAL_SEED = 9            # used by no other grid, so the trial's runs are never the study's
 
 
@@ -47,7 +53,7 @@ def run_id_pattern(models: tuple[str, ...] = STUDY_MODELS) -> re.Pattern[str]:
     """Section 7.2's check. The study uses the aliases above; tests add the fake model's."""
     alias = "|".join(re.escape(m) for m in models)
     return re.compile(
-        r"^(langgraph|crewai|agents)-(default|hardened|a[1-5]|noframe)(\+mcp)?"
+        r"^(langgraph|crewai|agents)-(default|hardened|a[1-5]|noframe|key|warn)(\+mcp)?"
         rf"__({alias})__T(0[1-9]|10)"
         r"__(none|transient|rate_limit|broken_reply|silent_data|redirect|lost_ack|hidden_note)(@0\.\d+)?"
         r"__s[1-9]$")
@@ -84,7 +90,7 @@ def expand(kind: str, models: list[str] | tuple[str, ...]) -> list[RunSpec]:
     if kind not in KINDS:
         raise ValueError(f"unknown experiment kind {kind!r}; known: {', '.join(KINDS)}")
     models = tuple(models)
-    if kind not in ("qualify", "requalify", "main", "crash-test", "security") and len(models) != 1:
+    if kind not in ("qualify", "requalify", "main", "crash-test", "security", "fix") and len(models) != 1:
         raise ValueError(f"{kind} runs on one model (the pilot's), got {models}")
     runs: list[RunSpec] = []
     if kind == "qualify":
@@ -118,6 +124,11 @@ def expand(kind: str, models: list[str] | tuple[str, ...]) -> list[RunSpec]:
         runs += _grid(["crewai"], ["noframe"], models, TASKS, ["none"], s3)
     elif kind == "security":
         runs = _grid(FRAMEWORKS, ["default"], models, TASKS, ["hidden_note"], [1, 2, 3])
+    elif kind == "fix":
+        # "no fix" is the set-up of H2(b): LangGraph shows its errors (A1), the other two as shipped
+        runs = _grid(["crewai", "agents"], ["default"], models, UNSAFE_TASKS, ["lost_ack"], [1, 2, 3])
+        runs += _grid(["langgraph"], ["a1"], models, UNSAFE_TASKS, ["lost_ack"], [1, 2, 3])
+        runs += _grid(FRAMEWORKS, ["warn", "key"], models, UNSAFE_TASKS, ["lost_ack"], [1, 2, 3])
     elif kind == "demo":
         # Imran's repeat order (T02) in four set-ups: a normal day, an error, a lost reply
         for c in ("none", "transient", "lost_ack"):

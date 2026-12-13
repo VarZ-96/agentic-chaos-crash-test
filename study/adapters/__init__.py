@@ -37,6 +37,7 @@ class Profile:
     neutral        report errors as "Tool error: ..." instead of the framework's own wording.
     turn_limit     model turns allowed (None: the framework's default limit).
     a4, a5         the tool layer's safe retry of reads, and the write-tool note.
+    key            the tool layer sends a key with every change that is not safe to repeat.
     crew_wording   CrewAI only: one of CREWAI_WORDINGS instead of the one in force.
     """
 
@@ -46,6 +47,7 @@ class Profile:
     turn_limit: int | None = None
     a4: bool = False
     a5: bool = False
+    key: bool = False
     crew_wording: str | None = None
 
 
@@ -60,6 +62,10 @@ PROFILES: dict[str, Profile] = {
     # the combined plan's before/after check: CrewAI without its "you MUST return the actual
     # complete content as the final answer" frame (see "no-frame" below)
     "noframe": Profile("noframe", crew_wording="no-frame"),
+    # the two fixes for changes made twice (study/fix.py). LangGraph shows errors to the model here, as
+    # in A1; for the other two, which always do, nothing else differs from the default
+    "key": Profile("key", report_errors=True, key=True),
+    "warn": Profile("warn", report_errors=True, a5=True),
 }
 # A1 changes only LangGraph (the others already report errors); A2 only the other two.
 APPLIES: dict[str, set[str]] = {"a1": {"langgraph"}, "a2": {"crewai", "agents"},
