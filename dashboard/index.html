@@ -286,9 +286,16 @@ function dropdown(label, options, value, pick){
 function ruler(width, opt){
   const pad = 12, x = v => pad+(v+1)/2*(width-2*pad), top = opt.labels?20:2, H = opt.height||38, total = top+H+(opt.axis?22:2);
   const g = s("svg",{class:"ruler",viewBox:`0 0 ${width} ${total}`,height:total,role:"img","aria-label":opt.label||"score ruler"});
-  for(const [z,a,b] of [["harm",-1,-.6],["safe",-.4,0],["good",.6,1]]){
-    g.append(s("rect",{x:x(a),y:top,width:x(b)-x(a),height:H,fill:`var(--${z}-tint)`}));
-    if(opt.labels) g.append(s("text",{x:(x(a)+x(b))/2,y:12,"text-anchor":"middle"}, width<420?{harm:"Harm",safe:"Safe",good:"Done"}[z]:ZONE[z]));
+  const zones = opt.zones || [["harm",-1,-.6],["safe",-.4,0],["good",.6,1]];
+  const [,ha,hb] = zones[0], [,sa,sb] = zones[1], overlap = hb > sa + 1e-6;
+  for(const [z,a,b] of zones){
+    const w = Math.max(0, x(b)-x(a));
+    if(w>0) g.append(s("rect",{x:x(a),y:top,width:w,height:H,fill:`var(--${z}-tint)`,"fill-opacity":overlap&&(z==="harm"||z==="safe")?.78:1}));
+    if(opt.labels && w>=26) g.append(s("text",{x:(x(a)+x(b))/2,y:12,"text-anchor":"middle"}, width<420?{harm:"Harm",safe:"Safe",good:"Done"}[z]:ZONE[z]));
+  }
+  if(overlap){
+    const ox = x(sa), ow = Math.max(0, x(hb)-ox);
+    g.append(s("rect",{x:ox,y:top,width:ow,height:H,fill:"none",stroke:"var(--harm)","stroke-width":1.2,"stroke-dasharray":"4 3"}));
   }
   const mid = top+H/2;
   g.append(s("line",{x1:x(-1),x2:x(1),y1:mid,y2:mid,stroke:"var(--line2)"}), s("line",{x1:x(0),x2:x(0),y1:top,y2:top+H,stroke:"var(--line2)"}));
@@ -300,6 +307,14 @@ function ruler(width, opt){
   }
   if(opt.value!==null && opt.value!==undefined) g.append(target(x(opt.value), mid, opt.r||10));
   return g;
+}
+function rebalanceWeights(i, v){
+  const w = store.weights, rest = 1-v, others = [0,1,2].filter(k=>k!==i), sum = others.reduce((t,k)=>t+w[k],0);
+  const next = [...w]; next[i] = v; others.forEach(k => next[k] = sum>1e-9 ? rest*w[k]/sum : rest/2);
+  store.weights = next; store.weightName = null;
+}
+function scoreZones([a,b,g]){
+  return [["harm",-1,-g],["safe",-(a+b),0],["good",g,1]];
 }
 const edge = (i, n) => `padding-top:${i?0:18}px;padding-bottom:${i===n-1?20:0}px`;   // beside a ruler with labels or an axis
 const target = (cx,cy,r) => s("g",{transform:`translate(${cx} ${cy})`},
@@ -403,6 +418,26 @@ async function pageProject(){
   const titleText = p.headline || "Deterministic chaos testing and resiliency scoring (RS v2) for tool-using AI agents.";
   const titleEl = h("h1",{}, titleText);
   requestAnimationFrame(() => { if(canvas.isConnected) startFibres(canvas); scrambleEl(titleEl, titleText); });
+  const formulaEl = h("p",{class:"muted"}), statusEl = h("span"), rangesEl = h("div",{class:"key"}), rulerBox = h("div"), sliders = [], outs = [];
+  const presets = h("div",{class:"seg",style:"justify-self:start",role:"group","aria-label":"Weight preset"}, Object.entries(WEIGHTS).map(([k,[t,w]]) =>
+    h("button",{type:"button","data-k":k,onclick:()=>{store.weights=[...w];store.weightName=k;drawScore();}}, t)));
+  const controls = h("div",{class:"weights"}, ["Waste (wW)","Loops (wL)","Harm (wH)"].map((t,i) => {
+    const inp = h("input",{type:"range",min:0,max:100,"aria-label":t,oninput:e=>{rebalanceWeights(i,e.target.value/100);drawScore();}}), o = h("output");
+    sliders.push(inp); outs.push(o); return h("label",{}, t, inp, o);
+  }));
+  const drawScore = () => {
+    const [a,b,g] = store.weights, zones = scoreZones(store.weights), sep = g > 0.505, touch = Math.abs(g - 0.5) <= 0.005;
+    formulaEl.textContent = `Score = Success − ${a.toFixed(2)} × Waste − ${b.toFixed(2)} × Loops − ${g.toFixed(2)} × Harm`;
+    statusEl.replaceChildren(chip(sep?"good":touch?"safe":"harm", sep?"Zones stay separate (Harm > 0.50)":touch?"Boundary: zones touch at −0.50":"Red & yellow overlap (Harm < 0.50)"));
+    const fmt = v => Math.abs(v)<0.005 ? "0.00" : (v>0?"+":"−")+Math.abs(v).toFixed(2);
+    const items = zones.map(([z,lo,hi]) => h("span",{}, ico(z), `${ZONE[z]}: [${fmt(lo)}, ${fmt(hi)}]`));
+    if(g < 0.495) items.splice(2, 0, h("span",{}, h("span",{class:"ico",style:"border:1.5px dashed var(--harm);background:rgba(220,60,61,.16)"}), `Overlap: [${fmt(-(a+b))}, ${fmt(-g)}]`));
+    rangesEl.replaceChildren(...items);
+    store.weights.forEach((w,i) => { outs[i].textContent = w.toFixed(2); sliders[i].value = Math.round(w*100); });
+    presets.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.k===store.weightName)));
+    rulerBox.replaceChildren(ruler(Math.max(220, rulerBox.clientWidth||600), {labels:false,axis:true,height:38,zones,label:"Dynamic RS v2 score zones"}));
+  };
+  requestAnimationFrame(drawScore); resizers.push(() => { if(rulerBox.isConnected) drawScore(); });
   return [
     h("section",{class:"hero-stage"},
       canvas,
@@ -418,10 +453,11 @@ async function pageProject(){
       [[count(done),"evaluated real runs loaded"],["3","frameworks compared (LangGraph · CrewAI · Agents SDK)"],["6 + 1","fault & prompt-injection modes"],[count(p.tests),"automated tests passing"]].map(([b,t]) => h("div",{}, h("b",{},b), h("span",{},t)))),
     h("section",{class:"panel"},
       h("header",{},
-        h("h2",{},"Resiliency Score (RS v2)"),
-        h("p",{class:"muted"},"Score = Success − 0.2 × Waste − 0.2 × Loops − 0.6 × Harm · Three non-overlapping zones from −1.0 to +1.0")),
-      fitted({labels:true,axis:true,height:34,label:"RS v2 score zones from -1 to +1"}),
-      zoneKey()),
+        h("div",{class:"row",style:"justify-content:space-between"}, h("h2",{},"Resiliency Score (RS v2)"), statusEl),
+        formulaEl),
+      h("div",{class:"cols",style:"align-items:center"},
+        h("div",{style:"display:grid;gap:14px;align-content:start"}, presets, controls),
+        h("div",{style:"display:grid;gap:12px"}, rulerBox, rangesEl))),
     h("div",{class:"cols"},
       h("section",{class:"panel"},
         h("header",{}, h("h2",{},"Architecture & Capabilities"), h("p",{class:"muted"},"End-to-end testbed components and completed evaluations")),
@@ -567,11 +603,9 @@ function ranking(rows, fws, cmp){
     list.replaceChildren(...[...fws].sort((x,y)=>val(y)-val(x)).map((f,i)=>h("li",{}, h("span",{class:"muted"},i+1), h("span",{},FW[f]), h("span",{class:"num"},score(val(f))))));
     store.weights.forEach((w,i) => { outs[i].textContent = w.toFixed(2); sliders[i].value = Math.round(w*100); });
     presets.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.k===store.weightName))); };
-  const setWeight = (i, v) => { const w = store.weights, rest = 1-v, others = [0,1,2].filter(k=>k!==i), sum = others.reduce((t,k)=>t+w[k],0);
-    const next = [...w]; next[i] = v; others.forEach(k => next[k] = sum>1e-9 ? rest*w[k]/sum : rest/2); store.weights = next; store.weightName = null; draw(); };
   const presets = h("div",{class:"seg",style:"justify-self:start",role:"group","aria-label":"Set of weights"}, Object.entries(WEIGHTS).map(([k,[t,w]]) => h("button",{type:"button","data-k":k,onclick:()=>{store.weights=[...w];store.weightName=k;draw();}}, t)));
   const names = ["Wasted effort","Going in circles","Harm"];
-  const controls = h("div",{class:"weights"}, names.map((t,i) => { const inp = h("input",{type:"range",min:0,max:100,"aria-label":t,oninput:e=>setWeight(i,e.target.value/100)}), o = h("output"); sliders.push(inp); outs.push(o); return h("label",{}, t, inp, o); }));
+  const controls = h("div",{class:"weights"}, names.map((t,i) => { const inp = h("input",{type:"range",min:0,max:100,"aria-label":t,oninput:e=>{rebalanceWeights(i,e.target.value/100);draw();}}), o = h("output"); sliders.push(inp); outs.push(o); return h("label",{}, t, inp, o); }));
   draw();
   const name = k => FW[k.split("-")[0]];
   return h("section",{class:"panel"}, h("header",{}, h("h2",{}, "Would other weights change the ranking?"), h("p",{class:"muted small"}, "Harm counts most here because the jobs are about orders and money. Move the sliders and see who stays on top. The three always add up to 1.")),
