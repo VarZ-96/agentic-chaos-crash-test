@@ -6,7 +6,7 @@ Agentic Chaos Crash Test is an asynchronous reverse-proxy fuzzing engine designe
 
 - Phases 1-2 (the proxy and its five chaos strategies, configured by `chaos.yaml`): complete and unchanged; the sections below describe them.
 - The old Phase 3 placeholders (DAG tracking, the first resilience score) were removed. Their replacement is the research study below, whose measures (outcome classes, harm, loops, waste and RS v2) are in `study/measures.py` and `study/rs.py`.
-- Research study: built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. Two AI models passed the entry test (Qwen3 30B and Gemma 4 26B). The trial run and the 1,560 main runs (Kaggle, commit `f1a9821`) are done and scored. A separate security test (a hidden instruction in the company data, grid `security`, 180 runs) was planned after the main results and is reported apart from them. It ran on Google Colab on 13 December 2026 (commit `8c953ed`): the agents obeyed the note in 19 of 180 runs. A second copy on Kaggle finished 95 seconds later and is not used, by a rule fixed before the runs. Next: the check with people.
+- Research study: built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. Two AI models passed the entry test (Qwen3 30B and Gemma 4 26B). The trial run and the 1,560 main runs (Kaggle, commit `f1a9821`) are done and scored. A separate security test (a hidden instruction in the company data, grid `security`, 180 runs) was planned after the main results and is reported apart from them. It ran on Google Colab on 13 December 2026 (commit `8c953ed`): the agents obeyed the note in 19 of 180 runs. A second copy on Kaggle finished 95 seconds later and is not used, by a rule fixed before the runs. The planned check of the score with people (H1b) was not carried out; its code is in `study/people.py` and `study/people_form.py`.
 - Dashboard (`dashboard/`): a local web page over the results files, with the project's state, a live demo, the scores, every run step by step, and the entry tests.
 
 ## Research study
@@ -308,6 +308,5 @@ Execution traces and metrics are persisted through backend-agnostic repositories
 
 ## Not Implemented Yet
 
-- Checkpoints 15-20 of the study: they need two AI models that pass the entry test, and the OSF registration.
-- The forms for the check with people, and a test of the study code on Linux.
+- The check of the score with people (H1b). It was planned and not carried out.
 - Container orchestration and CI pipelines.
