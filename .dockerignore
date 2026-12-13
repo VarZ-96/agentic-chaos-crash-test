@@ -1,0 +1,28 @@
+# Kept out of every image: local environments, the study's own data, git, caches, secrets.
+# results/ stays in: it is public and the dashboard starts from results/results.zip.
+.git
+.github
+.venv
+venv
+env
+ENV
+data
+logs
+**/__pycache__
+**/*.py[cod]
+**/*.db
+**/*.sqlite3
+**/*.log
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.vscode
+.idea
+.env
+.env.*
+*.egg-info
+build
+dist
+docker-compose*.yml
+start*.bat
+start*.ps1

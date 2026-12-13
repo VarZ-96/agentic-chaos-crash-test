@@ -8,6 +8,70 @@ Agentic Chaos Crash Test is an asynchronous reverse-proxy fuzzing engine designe
 - The old Phase 3 placeholders (DAG tracking, the first resilience score) were removed. Their replacement is the research study below, whose measures (outcome classes, harm, loops, waste and RS v2) are in `study/measures.py` and `study/rs.py`.
 - Research study: built and tested against a scripted fake model, with no network and no keys. The combined plan of 12 December 2026 (a crash test with a score) is in the code as the grids `trial` and `crash-test`, and has been rehearsed in full with scripted models. Two AI models passed the entry test (Qwen3 30B and Gemma 4 26B). The trial run and the 1,560 main runs (Kaggle, commit `f1a9821`) are done and scored. All results are in [`results/`](results/README.md). A separate security test (a hidden instruction in the company data, grid `security`, 180 runs) was planned after the main results and is reported apart from them. It ran on Google Colab on 13 December 2026 (commit `8c953ed`): the agents obeyed the note in 19 of 180 runs. A second copy on Kaggle finished 95 seconds later and is not used, by a rule fixed before the runs. A test of a fix for changes made twice after a lost reply (grid `fix`, 270 runs: no fix, a warning in the tool's description, or a key that makes a repeated request harmless; `study/fix.py`) was planned on 13 December 2026, also after the main results, and is reported apart; its predictions are in `study/fix.py` and were pushed before any run. The planned check of the score with people (H1b) was not carried out; its code is in `study/people.py` and `study/people_form.py`.
 - Dashboard (`dashboard/`): a local web page over the results files, with the project's state, a live demo, the scores, every run step by step, and the entry tests.
+- Command line, Docker and CI: one command, `acct` (`acct/cli.py`), starts every part; the `Dockerfile` builds the proxy image (the default, as before) and a study image; `docker-compose.yml` runs the proxy, the dashboard and, if wanted, the mock CRM; `.github/workflows/ci.yml` runs the offline tests and builds and tries both images on every push. See [Command line, Docker and CI](#command-line-docker-and-ci).
+
+## Command line, Docker and CI
+
+### The `acct` command
+
+Every part starts from one command. Each subcommand hands over to the module that does the work; none computes or changes a result.
+
+```bash
+python -m venv .venv                                    # Python 3.11.9
+.venv\Scripts\python -m pip install -r requirements.lock
+.venv\Scripts\python -m pip install -e . --no-deps      # optional: the command "acct"; without it, "python -m acct"
+
+python -m acct check          # is this checkout ready: Python, packages, configs, tasks, results
+python -m acct proxy          # the chaos proxy on 127.0.0.1:8080, with chaos.yaml (random faults)
+python -m acct proxy --config chaos.study.yaml --upstream http://127.0.0.1:9009    # the study's seeded schedule
+python -m acct crm            # the mock CRM on 127.0.0.1:9009
+python -m acct dashboard --unpack results/results.zip    # the dashboard on 127.0.0.1:8765; unpacks the published
+                                                         # results into data/ if data/results.db is missing
+python -m acct demo           # Imran's double order in the terminal
+python -m acct rehearse       # the crash test with a scripted model, into data/rehearsal/
+python -m acct analysis       # the hypothesis and security tables from data/results.db
+python -m acct test           # the offline test suite
+```
+
+`python -m acct <command> --help` lists a command's options. On Windows the `start-*.bat` files do the same with a double-click; they use `.venv`, and the old `venv\` only if there is no `.venv`.
+
+The proxy and the CRM together, with one request through the proxy (bash):
+
+```bash
+python -m acct crm &
+python -m acct proxy --config chaos.study.yaml --upstream http://127.0.0.1:9009 &
+curl -X POST http://127.0.0.1:9009/admin/runs -H 'Content-Type: application/json' -d '{"run_id": "try-1"}'
+curl -X POST http://127.0.0.1:8080/v1/chaos/runs -H 'Content-Type: application/json' \
+     -d '{"run_id": "try-1", "task": "T01", "condition": "none", "seed": 1}'
+curl 'http://127.0.0.1:8080/v1/customers?name=a' -H 'X-Chaos-Session: try-1' -H 'X-Chaos-Tool: find_customers'
+```
+
+### Docker
+
+```bash
+docker build -t acct-proxy .                     # the chaos proxy alone (the default image), as before
+docker run --rm -p 127.0.0.1:8080:8080 acct-proxy
+
+docker compose up --build                        # the proxy on :8080 and the dashboard on :8765
+docker compose --profile crm up --build          # and the mock CRM on :9009, behind the proxy
+CHAOS_CONFIG=chaos.study.yaml docker compose --profile crm up       # the study's schedule, not random faults
+docker compose -f docker-compose.yml -f docker-compose.data.yml up dashboard   # your own data/, read-only
+```
+
+| Service | Image (`Dockerfile` target) | Port | Data |
+| --- | --- | --- | --- |
+| `proxy` | `acct-proxy` (`runtime`) | 127.0.0.1:8080 | `chaos.yaml` and `chaos.study.yaml` mounted read-only, `CHAOS_CONFIG` picks one; traces in a volume |
+| `dashboard` | `acct-study` (`study`) | 127.0.0.1:8765 | `results/` read-only; `results.zip` unpacked into a volume at the first start |
+| `crm` (profile `crm`) | `acct-study` (`study`) | 127.0.0.1:9009 | one SQLite file per run, in a volume |
+
+The study image has every package of `requirements.lock` and runs `acct`, for example `docker run --rm acct-study check`. No image holds `data/`, `.venv`, `.env` or the git history (`.dockerignore`), and every port is opened on this computer only. The dashboard's demo button needs a data folder it can write to, so it does not work with `docker-compose.data.yml`.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push and pull request, with no secrets and no AI model (the tests use scripted models):
+
+- **tests**: Python 3.11.9 on Ubuntu 24.04, `pip install -r requirements.lock`, `python -m acct check`, then `pytest -q -p no:cacheprovider`;
+- **docker**: checks the compose files, builds both images, starts the proxy (with `chaos.study.yaml`), the CRM and the dashboard, sends one request through the proxy to the CRM, and checks that a run nobody registered is refused.
 
 ## Research study
 
@@ -19,6 +83,7 @@ The study runs three agent frameworks (LangGraph, CrewAI, the OpenAI Agents SDK)
 python -m venv .venv                      # Python 3.11
 .venv\Scripts\python -m pip install -r requirements.lock
 .venv\Scripts\python -m pytest -q -p no:cacheprovider      # about 7 minutes, offline
+.venv\Scripts\python -m acct test                          # the same
 ```
 
 The tests also pass on Linux (Python 3.11), which Kaggle uses.
@@ -309,4 +374,3 @@ Execution traces and metrics are persisted through backend-agnostic repositories
 ## Not Implemented Yet
 
 - The check of the score with people (H1b). It was planned and not carried out.
-- Container orchestration and CI pipelines.

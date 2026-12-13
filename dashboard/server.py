@@ -416,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", default=str(ROOT / "data"))
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="where to listen; 0.0.0.0 only inside a container, whose port is published on 127.0.0.1")
     args = ap.parse_args(argv)
     url = f"http://127.0.0.1:{args.port}"
     if running(url):                                # started twice: show the one that runs
@@ -426,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"The dashboard is at {url}\nKeep this window open. Close it to stop the dashboard.", flush=True)
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, (url,)).start()
-    uvicorn.run(create_app(args.data), host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(create_app(args.data), host=args.host, port=args.port, log_level="warning")
     return 0
 
 

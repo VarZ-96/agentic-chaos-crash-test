@@ -1,0 +1,79 @@
+# The chaos proxy, the dashboard and, if wanted, the mock CRM. Every port is opened on this
+# computer only (127.0.0.1).
+#
+#   docker compose up --build                     proxy on :8080, dashboard on :8765
+#   docker compose --profile crm up --build       and the mock CRM on :9009, behind the proxy
+#   CHAOS_CONFIG=chaos.study.yaml docker compose --profile crm up
+#                                                 the study's seeded schedule instead of random faults
+#   docker compose -f docker-compose.yml -f docker-compose.data.yml up dashboard
+#                                                 the dashboard on your own data/ folder, read-only
+#
+# The dashboard starts from results/results.zip (the 1,740 runs of the paper), unpacked into a
+# volume of its own. Nothing in the checkout is written to.
+
+name: acct
+
+x-study: &study
+  build:
+    context: .
+    target: study
+  image: acct-study
+
+services:
+  proxy:
+    build:
+      context: .
+      target: runtime
+    image: acct-proxy
+    environment:
+      CHAOS_CONFIG_PATH: ${CHAOS_CONFIG:-chaos.yaml}          # chaos.yaml or chaos.study.yaml
+      UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:-http://crm:9009}
+      SQLITE_PATH: /app/var/chaos_traces.db
+    volumes:
+      - ./chaos.yaml:/app/chaos.yaml:ro
+      - ./chaos.study.yaml:/app/chaos.study.yaml:ro
+      - proxy-traces:/app/var
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  dashboard:
+    <<: *study
+    command: ["dashboard", "--host", "0.0.0.0", "--no-browser", "--data", "/app/data",
+              "--unpack", "/app/results/results.zip"]
+    volumes:
+      - ./results:/app/results:ro
+      - dashboard-data:/app/data
+    ports:
+      - "127.0.0.1:8765:8765"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/project')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  crm:
+    <<: *study
+    profiles: ["crm"]
+    command: ["crm", "--host", "0.0.0.0", "--port", "9009", "--data-dir", "/app/data/crm"]
+    volumes:
+      - crm-data:/app/data
+    ports:
+      - "127.0.0.1:9009:9009"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9009/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  proxy-traces:
+  dashboard-data:
+  crm-data:

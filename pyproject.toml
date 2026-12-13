@@ -1,0 +1,22 @@
+# Packaging for the command line only. The pinned packages are in requirements.lock: install them
+# first, then   pip install -e . --no-deps   for the command "acct" (python -m acct works without it).
+# An editable install is needed: the commands use tasks/, the configs and results/ in the checkout.
+# The test settings stay in pytest.ini.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-chaos-crash-test"
+version = "1.0.0"
+description = "A chaos proxy for AI agents, and a crash test that scores how agent frameworks cope when their tools break"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = []
+
+[project.scripts]
+acct = "acct.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["acct*", "app*", "study*", "dashboard*"]

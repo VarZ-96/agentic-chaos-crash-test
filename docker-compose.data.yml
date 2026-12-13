@@ -1,0 +1,11 @@
+# Added to docker-compose.yml, the dashboard shows your own data/ folder (every results.db in it)
+# instead of the published results, read-only:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.data.yml up dashboard
+#
+# The page's demo button writes to data/demo, so it does not work this way.
+
+services:
+  dashboard:
+    volumes:
+      - ./data:/app/data:ro

@@ -1,0 +1,83 @@
+# On every push and pull request: the offline test suite, and the Docker images built and tried.
+# No secrets, no AI model and no network beyond installing packages: the tests use scripted models.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (Python 3.11.9)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11.9"
+          cache: pip
+          cache-dependency-path: requirements.lock
+
+      - name: Install the pinned packages
+        run: python -m pip install -r requirements.lock
+
+      - name: Check the checkout
+        run: python -m acct check
+
+      - name: Run the offline test suite
+        run: python -m pytest -q -p no:cacheprovider
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the compose files
+        run: |
+          docker compose config --quiet
+          docker compose --profile crm config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.data.yml config --quiet
+
+      - name: Build the proxy image (the default target)
+        run: docker build -t acct-proxy .
+
+      - name: Build the study image
+        run: docker build --target study -t acct-study .
+
+      - name: Start the proxy, the mock CRM and the dashboard
+        env:
+          CHAOS_CONFIG: chaos.study.yaml
+        run: docker compose --profile crm up -d --wait --wait-timeout 180
+
+      - name: Send one request through the proxy to the CRM
+        run: |
+          set -eu
+          curl -fsS -X POST http://127.0.0.1:9009/admin/runs \
+            -H 'Content-Type: application/json' -d '{"run_id": "ci-1"}'
+          curl -fsS -X POST http://127.0.0.1:8080/v1/chaos/runs \
+            -H 'Content-Type: application/json' \
+            -d '{"run_id": "ci-1", "task": "T01", "condition": "none", "seed": 1}'
+          curl -fsS 'http://127.0.0.1:8080/v1/customers?name=a' \
+            -H 'X-Chaos-Session: ci-1' -H 'X-Chaos-Tool: find_customers' | grep -q customer_id
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/customers -H 'X-Chaos-Session: nobody')" = 400
+          curl -fsS http://127.0.0.1:8765/api/project | grep -q headline
+          echo "The proxy, the CRM and the dashboard answer."
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose --profile crm logs
+
+      - name: Stop
+        if: always()
+        run: docker compose --profile crm down -v

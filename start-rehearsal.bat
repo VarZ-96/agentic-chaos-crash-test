@@ -1,9 +1,14 @@
 @echo off
 cd /d "%~dp0"
-echo Running Full Scripted Crash-Test Rehearsal (writes to data\rehearsal\)...
-if not exist "venv\Scripts\python.exe" (
-    echo Virtual environment not found. Please create one using 'python -m venv venv' and install requirements.
+rem .venv has every package of requirements.lock; the old venv\ only those of the October proxy
+set "PY=.venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=venv\Scripts\python.exe"
+if not exist "%PY%" (
+    echo No Python environment found. Create one with:
+    echo     python -m venv .venv
+    echo     .venv\Scripts\python -m pip install -r requirements.lock
     exit /b 1
 )
-"venv\Scripts\python.exe" scripts\rehearse.py %*
+echo Running Full Scripted Crash-Test Rehearsal (writes to data\rehearsal\)...
+"%PY%" -m acct rehearse %*
 exit /b %errorlevel%

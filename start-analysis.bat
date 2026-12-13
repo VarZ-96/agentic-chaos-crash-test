@@ -1,16 +1,14 @@
 @echo off
 cd /d "%~dp0"
+rem .venv has every package of requirements.lock; the old venv\ only those of the October proxy
+set "PY=.venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=venv\Scripts\python.exe"
+if not exist "%PY%" (
+    echo No Python environment found. Create one with:
+    echo     python -m venv .venv
+    echo     .venv\Scripts\python -m pip install -r requirements.lock
+    exit /b 1
+)
 echo Recomputing Hypotheses and Security Tables from data\results.db...
-if not exist "venv\Scripts\python.exe" (
-    echo Virtual environment not found. Please create one using 'python -m venv venv' and install requirements.
-    exit /b 1
-)
-if not exist "data\results.db" (
-    echo data\results.db not found. Unpack results\results.zip into data\ first.
-    exit /b 1
-)
-"venv\Scripts\python.exe" -m study.hypotheses %*
-if errorlevel 1 exit /b %errorlevel%
-echo.
-"venv\Scripts\python.exe" -m study.security %*
+"%PY%" -m acct analysis %*
 exit /b %errorlevel%
