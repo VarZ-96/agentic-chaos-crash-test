@@ -26,4 +26,4 @@ built:
   - {name: The security runs, what: "Done in the night of 13 December on Google Colab: 180 of 180 runs. The agents obeyed the hidden note in 19 of them. Of the two predictions, one is suggestive and one is not supported."}
 
 needed:
-  - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
+  - {name: The paper, who: Both, what: "The draft is written. The gaps must be filled, and everybody in the group reads it once."}

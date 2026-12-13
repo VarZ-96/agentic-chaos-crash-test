@@ -66,7 +66,7 @@ function Stop-OwnOllama {
 function Fail($text) {
     Write-Host ''
     Write-Host "STOPPED: $text" -ForegroundColor Red
-    Write-Host "The log is in $Data. Send it to Claude, or fix the cause and run RUN_LOCAL.cmd again." -ForegroundColor Red
+    Write-Host "The log is in $Data. Fix the cause and run RUN_LOCAL.cmd again." -ForegroundColor Red
     Stop-OwnOllama
     Stop-Transcript | Out-Null
     exit 1

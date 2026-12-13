@@ -19,7 +19,7 @@ What it does (about 30 to 45 minutes plus the download, unattended after the sta
 
 Steps:
   1. Rename the old C:\acct folder to C:\acct-run2 (or delete it: its results are
-     already with Claude). Do not extract the new kit on top of the old one.
+     already saved). Do not extract the new kit on top of the old one.
   2. Copy ACCT-local-kit.zip to the machine. If it came from a download or a chat app,
      right-click it > Properties > tick "Unblock" > OK.
   3. Extract it to C:\ so that you get C:\acct (a short path matters: long paths break

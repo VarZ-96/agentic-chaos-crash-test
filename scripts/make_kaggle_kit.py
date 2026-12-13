@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEAVE_OUT = ("tests/", "dashboard/", "docs/", "scripts/RUN_LOCAL", "scripts/run_local")
+LEAVE_OUT = ("tests/", "dashboard/", "docs/", "results/", "scripts/RUN_LOCAL", "scripts/run_local")
 
 INTRO = """\
 # Agentic Chaos Crash Test: runs on Kaggle
