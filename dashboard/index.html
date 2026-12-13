@@ -764,7 +764,8 @@ const VIEW = {project:pageProject, demo:pageDemo, scores:pageScores, security:pa
 let turn = 0, lastPage = null;
 async function render(){
   const {page,opt} = route(), mine = ++turn, main = $("main");
-  $("nav").replaceChildren(...PAGES.map(([k,t]) => h("a",{class:"tab",href:"#/"+k,"aria-current":k===page?"page":null}, t)));
+  const hasEntry = store.sources.some(x=>!x.scripted&&["qualify","requalify","wording"].includes(x.kind)&&x.done);
+  $("nav").replaceChildren(...PAGES.filter(([k])=>k!=="entry"||hasEntry).map(([k,t]) => h("a",{class:"tab",href:"#/"+k,"aria-current":k===page?"page":null}, t)));
   document.title = PAGES.find(p=>p[0]===page)[1]+" · Agentic Chaos Crash Test";
   main.classList.add("busy");
   const keep = Object.fromEntries(["list","story"].map(id => [id, $(id)?.scrollTop||0])); resizers = [];
