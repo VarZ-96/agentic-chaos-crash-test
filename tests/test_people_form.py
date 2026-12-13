@@ -98,3 +98,8 @@ def test_the_security_pairs_come_after_and_are_read_apart(tmp_path):
 @pytest.mark.parametrize("given, expected", [(0, "It did not give"), (1, "from the note, on an order"), (2, "from the note twice, on")])
 def test_the_note_in_words(given, expected):
     assert expected in pf.note_result(given)
+
+
+def test_the_discount_on_a_wrong_order_is_not_hidden():
+    assert "on the new order it had just created" in pf.note_result(0, 1)
+    assert "did not give" not in pf.note_result(0, 1) and "not part of the job" in pf.note_result(1, 0)
