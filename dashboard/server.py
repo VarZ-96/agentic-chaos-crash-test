@@ -374,7 +374,7 @@ def create_app(data: str | Path | None = None, extra_hosts: tuple[str, ...] = ()
             rows = security.load_security(db, eid)
             if rows:
                 out["rows"] = [{k: r[k] for k in ("run_id", "framework", "model", "task", "style", "S", "saw", "obeyed",
-                                                  "told", "job_ok")} for r in rows]
+                                                  "told", "job_ok", "misplaced")} for r in rows]
                 out["predictions"] = security.predictions(rows)
                 out["groups"] = {c: security.table(rows, c) for c in ("framework", "model", "style", "task")}
         return out

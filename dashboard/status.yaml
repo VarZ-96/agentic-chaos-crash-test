@@ -1,7 +1,7 @@
 # What the dashboard's first page says about the project. Kept by hand: change a line when the
 # thing it describes changes. The run counts beside it are read from the results files.
 as_of: 13 December 2026
-headline: The main test is done. Next come the security test and the check with people.
+headline: All the runs are done. Next comes the check with people.
 tests: 542                      # filled in after each full test run
 spent: "₹0"
 
@@ -23,8 +23,8 @@ built:
   - {name: The program that tests the predictions, what: "Written before any result of the main runs was in, together with the rule that draws the 30 pairs."}
   - {name: The main runs, what: "Done in the night of 12 December: 1,560 of 1,560 runs, none excluded. Four of the seven predictions tested so far are supported, two are suggestive, one is not supported."}
   - {name: The security test in code, what: "180 more runs: a stranger hides an instruction in the company's data. Does the agent obey it? The score stays the same."}
+  - {name: The security runs, what: "Done in the night of 13 December on Google Colab: 180 of 180 runs. The agents obeyed the hidden note in 19 of them. Of the two predictions, one is suggestive and one is not supported."}
 
 needed:
-  - {name: The security runs, who: You, what: "Start ACCT-security-colab.ipynb on Google Colab, because Kaggle's free cards have a long queue. Allow two to four hours."}
-  - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs. Five more pairs come from the security test. All are drawn by a rule fixed before the results. Claude makes the form, you find the people."}
+  - {name: The check with people, who: Both, what: "Nine people from outside the group judge 30 pairs of runs, and five more pairs from the security test. All are drawn by a rule fixed before the results. The form is ready: you send it out."}
   - {name: The paper, who: Both, what: "Claude drafts it, you rewrite it in your own words."}
