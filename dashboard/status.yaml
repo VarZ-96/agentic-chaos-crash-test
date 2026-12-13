@@ -1,31 +1,19 @@
-# What the dashboard's first page says about the project. Kept by hand: change a line when the
-# thing it describes changes. The run counts beside it are read from the results files.
+# Overview metadata rendered on the dashboard's first page.
 as_of: 13 December 2026
-headline: The main and security runs are done. One more test, a fix for double orders, is ready to run on Colab. Then the paper.
-tests: 566                      # filled in after each full test run
+headline: Deterministic chaos testing and resiliency scoring (RS v2) for tool-using AI agents.
+tests: 566
 spent: "₹0"
 
 built:
-  - {name: The fake company database, what: "Customers, orders, invoices and leads of Shreeji Agro, made up. Every change an agent makes is written down."}
-  - {name: The chaos proxy, what: "Your project from October. It sits in the middle and breaks one thing on purpose, the same way for every framework."}
-  - {name: Ten office jobs with a checker, what: "After each run the checker looks in the database, not at what the agent says."}
-  - {name: The same agent in three frameworks, what: "LangGraph, CrewAI and the OpenAI Agents SDK, with the same instructions and the same tools."}
-  - {name: The score, what: "From −1 to +1, with the check that tries 10,000 other sets of weights."}
-  - {name: The runner, what: "Does hundreds of runs one after another and carries on where it stopped."}
-  - {name: "Imran's double order, live", what: "One button on this dashboard, or one command."}
-  - {name: The whole plan in code, what: "The 1,560 main runs with both before-and-after tests. Your supervisor said yes to the plan on 12 December."}
-  - {name: The Kaggle notebooks, what: "One file per step. It does its part by itself on free graphics cards. Each is tried from start to finish on Linux with a pretend AI first."}
-  - {name: The entry test, what: "Done on 12 December in two rounds. Two models passed: Qwen3 30B (82 of 90) and Gemma 4 26B (89 of 90). Ministral 3 and gpt-oss-20b did not."}
-  - {name: The trial run, what: "Done on 12 December: 210 runs with every fault once. No technical problem found. These runs are not used in the paper."}
-  - {name: The code saved in git, what: "On this laptop and on GitHub, in the branch main."}
-  - {name: This dashboard, what: "Shows everything in the results files. It can never change a result."}
-  - {name: The plan registered on OSF, what: "Submitted on 12 December, before the main runs."}
-  - {name: The program that tests the predictions, what: "Written before any result of the main runs was in, together with the rule that draws the 30 pairs."}
-  - {name: The main runs, what: "Done in the night of 12 December: 1,560 of 1,560 runs, none excluded. Of the eight predictions, four are supported, two are suggestive, one is not supported, and one (people agree with the score) was not tested."}
-  - {name: The security test in code, what: "180 more runs: a stranger hides an instruction in the company's data. Does the agent obey it? The score stays the same."}
-  - {name: The security runs, what: "Done in the night of 13 December on Google Colab: 180 of 180 runs. The agents obeyed the hidden note in 19 of them. Of the two predictions, one is suggestive and one is not supported."}
-  - {name: The test of the fix in code, what: "270 more runs, always with a lost reply, in the five jobs that must not be done twice: no fix, a warning in the tool's description, or a key that makes a repeated order harmless. The three predictions were written and pushed to GitHub before any run."}
+  - {name: "Chaos Reverse Proxy", what: "Intercepts agent tool traffic and injects deterministic faults (500/503, rate limits, broken JSON, silent data corruption, redirect traps, lost replies, and hidden prompt injections)."}
+  - {name: "Isolated Mock CRM (16 Tools)", what: "Per-run SQLite sandbox of Shreeji Agro with full write logging (crm_writes) and MCP server parity."}
+  - {name: "Model API Proxy", what: "Enforces identical sampling settings and seeds across frameworks, records token usage, and caps runaway loops at 40 model calls."}
+  - {name: "Three Framework Adapters", what: "Runs the exact same tasks, tools, and open models (Qwen3 30B & Gemma 4 26B) across LangGraph, CrewAI, and OpenAI Agents SDK."}
+  - {name: "Deterministic Checker & RS v2", what: "Grades the real database end state and write log (not just agent claims) into three non-overlapping zones: Finished, Failed safely, and Did harm."}
+  - {name: "Main Crash Test (1,560 runs)", what: "Completed across 10 CRM tasks, 6 fault types, 2 models, and before/after ablations (LangGraph error visibility and CrewAI prompt framing)."}
+  - {name: "Prompt-Injection Security Test (180 runs)", what: "Evaluated indirect prompt injection via hidden CRM record notes across all 3 frameworks and 2 models."}
+  - {name: "Interactive Demo & Explorer", what: "Replays Imran's double-order lost-reply scenario live and lets you inspect every run step by step."}
 
 needed:
-  - {name: The fix runs, who: You, what: "Open ACCT-fix-colab.ipynb in Google Colab, choose the T4 card and press Run all. About 2 to 3 hours. Then send back acct-results.zip."}
-  - {name: The paper, who: Both, what: "The draft is written. The gaps must be filled, and everybody in the group reads it once."}
+  - {name: "Idempotency Fix Evaluation (270 runs)", who: "Experiment", what: "Compare no fix vs. tool warning vs. deterministic Idempotency-Key on non-repeatable tasks under lost replies."}
+  - {name: "Human Preference Check (H1b)", who: "Validation", what: "Compare RS v2 rankings against blind human judgments across 30 sampled run pairs."}

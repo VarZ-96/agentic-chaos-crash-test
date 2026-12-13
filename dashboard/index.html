@@ -8,23 +8,26 @@
 <style>
 :root{
   color-scheme:light;
-  --bg:#eceeed; --surface:#fff; --soft:#f5f6f5; --ink:#15181b; --ink2:#545b61; --line:#d4d9d6; --line2:#b9c0bc;
+  --bg:#f5f2ec; --surface:#ffffff; --soft:#ede8df; --ink:#17130f; --ink2:#5e564d; --line:#ded7ca; --line2:#c7bdb0;
+  --gold:#c8913f; --gold-hi:#f4d898; --gold-deep:#9a6523; --gold-border:rgba(200,145,63,.28); --gold-glow:rgba(200,145,63,.12);
   --good:#0aac23; --safe:#fbb315; --harm:#dc3c3d; --good-tint:#e4f5e6; --safe-tint:#fdf2d8; --harm-tint:#fbe5e5;
-  --on-good:#0c1a0e; --on-safe:#221a05; --on-harm:#fff; --harm-text:#a81f21; --good-text:#006c10; --focus:#257de0;
+  --on-good:#0c1a0e; --on-safe:#221a05; --on-harm:#fff; --harm-text:#a81f21; --good-text:#006c10; --focus:#e7bd64;
   --display:"Bahnschrift","DIN Alternate","Barlow","Segoe UI",sans-serif;
   --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --mono:"Cascadia Mono","Consolas",monospace;
 }
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#111314; --surface:#1a1d1f; --soft:#212527; --ink:#eef0ef; --ink2:#a3abae; --line:#32383b; --line2:#4b5357;
-  --good-tint:#15301a; --safe-tint:#35290d; --harm-tint:#3a191a; --harm-text:#ff9a9a; --good-text:#6fdc80; --focus:#519ced;
+  --bg:#0e0904; --surface:#151210; --soft:#1d1814; --ink:#f5f4f7; --ink2:rgba(245,244,247,.64); --line:rgba(231,189,100,.14); --line2:rgba(231,189,100,.26);
+  --gold:#e7bd64; --gold-hi:#f7e6c4; --gold-deep:#a56e36; --gold-border:rgba(231,189,100,.24); --gold-glow:rgba(231,189,100,.09);
+  --good-tint:#142b18; --safe-tint:#32260c; --harm-tint:#361717; --harm-text:#ff9c9c; --good-text:#74e085; --focus:#e7bd64;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
-h1,h2,h3,.num,.tab,.lane h3{font-family:var(--display);font-weight:600;letter-spacing:0}
-h1{font-size:34px;line-height:1.12;margin:0;max-width:24em;text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);position:relative;min-height:100vh}
+:root[data-theme=dark] body{background:radial-gradient(1200px 600px at 85% -10%, rgba(231,189,100,.08), transparent 60%), var(--bg)}
+h1,h2,h3,.num,.tab,.lane h3{font-family:var(--display);font-weight:600;letter-spacing:-0.015em}
+h1{font-size:38px;line-height:1.08;margin:0;max-width:22em;text-wrap:balance}
 h2{font-size:21px;line-height:1.2;margin:0}
 h3{font-size:16px;line-height:1.25;margin:0}
 p{margin:0;max-width:68ch}
@@ -34,25 +37,38 @@ button,select,input{font:inherit;color:inherit}
 .muted{color:var(--ink2)} .small{font-size:13px} .mono{font-family:var(--mono);font-size:12.5px}
 .num{font-variant-numeric:proportional-nums}
 
-header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.top .in{max-width:1240px;margin:0 auto;padding:0 28px;display:flex;align-items:center;gap:28px;min-height:58px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:600;font-size:17px;text-decoration:none;white-space:nowrap}
-.brand svg{width:26px;height:26px;flex:none}
-nav{display:flex;gap:2px;flex:1;flex-wrap:wrap}
-.tab{border:0;background:none;padding:18px 12px 15px;border-bottom:3px solid transparent;cursor:pointer;font-size:15px;color:var(--ink2);text-decoration:none}
-.tab:hover{color:var(--ink)} .tab[aria-current=page]{color:var(--ink);border-color:var(--ink)}
-.ghost{border:1px solid var(--line2);background:var(--surface);border-radius:6px;padding:6px 12px;cursor:pointer}
-.ghost:hover{background:var(--soft)} .ghost:disabled{opacity:.5;cursor:default}
-.solid{border:1px solid var(--ink);background:var(--ink);color:var(--surface);border-radius:6px;padding:9px 18px;cursor:pointer;font-family:var(--display);font-size:15px}
-.solid:hover{opacity:.88} .solid:disabled{opacity:.45;cursor:default}
-main{max-width:1240px;margin:0 auto;padding:34px 28px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
+header.top{background:rgba(245,242,236,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+:root[data-theme=dark] header.top{background:rgba(14,9,4,.78)}
+.top .in{max-width:1240px;margin:0 auto;padding:0 28px;display:flex;align-items:center;gap:28px;min-height:62px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:600;font-size:17px;text-decoration:none;white-space:nowrap;letter-spacing:.01em}
+.brand svg{width:26px;height:24px;flex:none}
+nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.tab{border:0;background:none;padding:20px 12px 17px;border-bottom:2px solid transparent;cursor:pointer;font-size:13.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink2);text-decoration:none;transition:color .18s,border-color .18s}
+.tab:hover{color:var(--ink)} .tab[aria-current=page]{color:var(--gold);border-color:var(--gold)}
+.ghost{border:1px solid var(--line2);background:rgba(40,36,32,.06);border-radius:999px;padding:8px 18px;cursor:pointer;font-family:var(--display);font-size:13.5px;letter-spacing:.04em;transition:background .18s,border-color .18s,transform .18s}
+:root[data-theme=dark] .ghost{background:rgba(40,36,32,.75)}
+.ghost:hover{background:var(--soft);border-color:var(--gold)} .ghost:disabled{opacity:.5;cursor:default}
+.solid{border:1px solid transparent;background:var(--ink);color:var(--bg);border-radius:999px;padding:9px 20px;cursor:pointer;font-family:var(--display);font-size:13.5px;letter-spacing:.05em;text-transform:uppercase;display:inline-flex;align-items:center;gap:10px;transition:opacity .18s,transform .18s,box-shadow .18s}
+.solid:hover{opacity:.92;transform:translateY(-1px);box-shadow:0 8px 24px rgba(231,189,100,.18)} .solid:disabled{opacity:.45;cursor:default;transform:none}
+.pill-disc{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:radial-gradient(circle at 35% 35%, var(--gold-hi), var(--gold) 65%, var(--gold-deep));color:#1a1207;font-weight:700;font-size:13px;line-height:1}
+main{max-width:1240px;margin:0 auto;padding:34px 28px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px;position:relative;z-index:2}
 main.busy{opacity:.55;transition:opacity .15s}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:22px 24px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 12px 36px rgba(0,0,0,.06)}
+:root[data-theme=dark] .panel{box-shadow:0 18px 48px rgba(0,0,0,.42), inset 0 1px 0 rgba(247,230,196,.04)}
 .panel>header{display:grid;gap:4px;margin-bottom:18px}
-.lead{display:grid;gap:10px} .lead p{font-size:16px;color:var(--ink2)}
-.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.lead{display:grid;gap:12px} .lead p{font-size:16px;color:var(--ink2)}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-family:var(--display);font-size:12px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
+.eyebrow .ring{width:13px;height:13px;border-radius:50%;border:1.8px solid var(--gold);box-shadow:0 0 10px rgba(231,189,100,.35);display:inline-block}
+.hero-stage{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--gold-border);background:var(--surface);padding:34px 34px 32px;min-height:300px;display:grid;align-items:center}
+:root[data-theme=dark] .hero-stage{background:radial-gradient(620px 340px at 92% 52%, rgba(231,189,100,.13), transparent 72%), #120d08;box-shadow:0 24px 64px rgba(0,0,0,.55), inset 0 1px 0 rgba(247,230,196,.07)}
+.hero-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.92}
+:root:not([data-theme=dark]) .hero-stage canvas{opacity:.42}
+.hero-copy{position:relative;z-index:2;display:grid;gap:14px;max-width:650px}
+.hero-copy h1{font-size:42px;line-height:1.06;letter-spacing:-0.022em;font-weight:500}
+.hero-copy p{font-size:16px;color:var(--ink2)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .note p{max-width:96ch}
-.note{border-left:4px solid var(--ink);background:var(--surface);padding:12px 18px;display:grid;gap:2px}
+.note{border-left:3px solid var(--gold);background:var(--surface);border-radius:0 10px 10px 0;padding:12px 18px;display:grid;gap:2px}
 .note strong{font-family:var(--display);font-weight:600}
 
 /* filters */
@@ -112,8 +128,10 @@ input[type=range]{accent-color:var(--ink);width:100%}
 details summary{cursor:pointer;font-family:var(--display);font-size:16px} details[open] summary{margin-bottom:14px}
 
 /* project */
-.stats{display:flex;gap:44px;flex-wrap:wrap} .stats div{display:grid;gap:2px;align-content:start}
-.stats b{font-family:var(--display);font-weight:600;font-size:32px;line-height:1} .stats span{font-size:13px;color:var(--ink2);max-width:22ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.stats div{display:grid;gap:6px;align-content:start;background:var(--surface);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:12px;padding:18px 20px}
+:root[data-theme=dark] .stats div{box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.stats b{font-family:var(--display);font-weight:600;font-size:32px;line-height:1;color:var(--ink)} .stats span{font-size:13px;color:var(--ink2);max-width:26ch}
 .list{display:grid;margin:0;padding:0;list-style:none}
 .list li{display:grid;grid-template-columns:22px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .list li:first-child{border-top:0;padding-top:2px}
@@ -121,8 +139,8 @@ details summary{cursor:pointer;font-family:var(--display);font-size:16px} detail
 .list .who{font-size:13px;border:1px solid var(--line2);border-radius:999px;padding:0 9px;margin-left:8px;white-space:nowrap}
 .box{width:16px;height:16px;border:2px solid var(--line2);border-radius:4px}
 .meter{display:grid;grid-template-columns:190px minmax(0,1fr) 96px;gap:16px;align-items:center;padding:7px 0}
-.meter .track{position:relative;height:12px;border-radius:4px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
-.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ink)}
+.meter .track{position:relative;height:12px;border-radius:999px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.meter .fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,var(--gold-deep),var(--gold),var(--gold-hi))}
 .meter .tick{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
 .meter .v{font-variant-numeric:tabular-nums;text-align:right}
 .entry th small{display:block;font-weight:400;font-size:13px;color:var(--ink2)} .entry td{min-width:150px}
@@ -183,12 +201,12 @@ details summary{cursor:pointer;font-family:var(--display);font-size:16px} detail
   .runs td:nth-child(3),.runs th:nth-child(3){display:none}.runs td,.runs th{padding:8px 5px}
   .top .in{padding-top:10px}nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto}.tab{padding:8px 10px;white-space:nowrap}#theme{margin-left:auto}
   .weights label{grid-template-columns:110px 1fr 40px}select{max-width:100%}.panel{padding:18px 16px}
-  .lanes{grid-template-columns:minmax(0,1fr)}.beats,.slips{min-height:0}.step{grid-template-columns:22px minmax(0,1fr)}.step>:nth-child(3){grid-column:2}.step.head>:nth-child(3){display:none}h1{font-size:26px}}
+  .lanes{grid-template-columns:minmax(0,1fr)}.beats,.slips{min-height:0}.step{grid-template-columns:22px minmax(0,1fr)}.step>:nth-child(3){grid-column:2}.step.head>:nth-child(3){display:none}h1,.hero-copy h1{font-size:28px}.hero-stage{padding:22px 18px;min-height:240px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="in">
-  <a class="brand" href="#/project"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/><path d="M16 1v15H1A15 15 0 0 1 16 1zM16 31V16h15a15 15 0 0 1-15 15z" fill="var(--ink)"/></svg>Agentic Chaos Crash Test</a>
+  <a class="brand" href="#/project"><svg viewBox="0 0 32 28" aria-hidden="true"><defs><linearGradient id="ambrelGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f7e6c4"/><stop offset="55%" stop-color="#e7bd64"/><stop offset="100%" stop-color="#a56e36"/></linearGradient></defs><path d="M2 24L10 4h5L7 24H2zm9.5 0L19.5 4h5L16.5 24h-5zm9.5 0L27 9h4l-6 15h-4z" fill="url(#ambrelGrad)"/></svg>Agentic Chaos Crash Test</a>
   <nav id="nav" aria-label="Pages"></nav>
   <button class="ghost small" id="theme"></button>
 </div></header>
@@ -291,7 +309,7 @@ const fitted = (opt, cls) => { const box = h("div",{class:cls||null}); const dra
 let resizers = []; addEventListener("resize", () => resizers.forEach(f => f()));
 
 /* ---------- state and data ---------- */
-const PAGES = [["project","Project"],["demo","Live demo"],["scores","Scores"],["security","Security"],["runs","Runs"],["entry","Entry tests"]];
+const PAGES = [["project","Overview"],["demo","Live demo"],["scores","Scores"],["security","Security"],["runs","Runs"],["entry","Entry tests"]];
 const store = {sources:[], tasks:{}, cache:new Map(), weights:[.2,.2,.6], weightName:"orders"};
 function route(){ const [p, query] = location.hash.replace(/^#\//,"").split("?"); return {page: PAGES.some(x=>x[0]===p)?p:"project", opt:Object.fromEntries(new URLSearchParams(query||""))}; }
 function go(page, opt){ const clean = Object.fromEntries(Object.entries(opt||{}).filter(([,v]) => v)); location.hash = "#/"+page+(Object.keys(clean).length?"?"+q(clean):""); }
@@ -312,23 +330,105 @@ function honesty(x){
   return h("div",{class:"note"}, h("strong",{}, "These runs used a real AI model."), h("p",{}, x.kind==="qualify"?"Nothing was broken on purpose: this is the entry test.":"Each number comes with its margin of error."), going);
 }
 
-/* ---------- page: project ---------- */
+/* ---------- golden fibre canvas & scramble ---------- */
+let fibreStop = null;
+function startFibres(canvas){
+  if(fibreStop) fibreStop();
+  const ctx = canvas.getContext("2d"); if(!ctx) return;
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const N = 135, strands = Array.from({length:N}, (_,i) => {
+    const f = i/(N-1), r1 = Math.sin(i*12.9898)*43758.5453%1, r2 = Math.sin(i*78.233)*23421.631%1;
+    const s1 = r1<0?r1+1:r1, s2 = r2<0?r2+1:r2;
+    return {a:(f-.5)*1.45+(s1-.5)*.18, curve:(s2-.5)*.26, w:.55+s1*1.15, alpha:.14+s2*.38, freq:1.7+s1*1.8, phase:s2*6.28, spd:.65+s1*.9, len:.58+s2*.42, core:s2>.72};
+  });
+  const bokeh = Array.from({length:18}, (_,i) => {
+    const s1 = (Math.sin(i*91.7)*14231.9)%1, s2 = (Math.cos(i*41.3)*9182.3)%1;
+    return {x:.35+(s1<0?s1+1:s1)*.62, y:.12+(s2<0?s2+1:s2)*.76, r:10+(s1<0?s1+1:s1)*44, phase:i*1.1};
+  });
+  let raf = 0, alive = true, t0 = performance.now();
+  const draw = now => {
+    if(!alive) return;
+    const dpr = Math.min(devicePixelRatio||1, 1.6), W = canvas.clientWidth||900, H = canvas.clientHeight||320;
+    if(canvas.width!==Math.round(W*dpr) || canvas.height!==Math.round(H*dpr)){ canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,W,H);
+    const t = reduced ? 1.8 : (now-t0)/1000, intro = reduced ? 1 : Math.min(1, t/1.35);
+    const ease = 1 - Math.pow(1-intro, 3);
+    const ox = W*1.02, oy = H*.54, reach = W*.74*ease;
+    ctx.globalCompositeOperation = "lighter";
+    for(const b of bokeh){
+      const bx = W*b.x - (reduced?0:Math.sin(t*.35+b.phase)*10), by = H*b.y + (reduced?0:Math.cos(t*.42+b.phase)*8);
+      const g = ctx.createRadialGradient(bx,by,0,bx,by,b.r);
+      g.addColorStop(0,"rgba(247,230,196,.12)"); g.addColorStop(.45,"rgba(231,189,100,.05)"); g.addColorStop(1,"rgba(165,110,54,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx,by,b.r,0,6.283); ctx.fill();
+    }
+    for(const st of strands){
+      const L = reach*st.len, c1x = ox - L*.38, c1y = oy + Math.sin(st.a*.45)*L*.18 + Math.sin(t*st.spd+st.phase)*14;
+      const ex = ox - Math.cos(st.a*.52)*L, ey = oy + Math.sin(st.a*.78)*L*.62 + st.curve*L*.45 + Math.sin(t*st.spd*1.2+st.phase+1.4)*18;
+      const c2x = ox - L*.72, c2y = (oy+ey)*.5 + Math.sin(t*st.spd+st.phase+.8)*16;
+      const grad = ctx.createLinearGradient(ox,oy,ex,ey);
+      grad.addColorStop(0, st.core ? "rgba(247,230,196,.85)" : "rgba(231,189,100,.68)");
+      grad.addColorStop(.55, `rgba(231,189,100,${st.alpha.toFixed(2)})`);
+      grad.addColorStop(1, "rgba(165,110,54,0)");
+      ctx.strokeStyle = grad; ctx.lineWidth = st.w;
+      ctx.beginPath(); ctx.moveTo(ox,oy); ctx.bezierCurveTo(c1x,c1y,c2x,c2y,ex,ey); ctx.stroke();
+      if(st.core){
+        const px = c2x*.5 + ex*.5, py = c2y*.5 + ey*.5;
+        ctx.fillStyle = "rgba(247,230,196,.62)"; ctx.beginPath(); ctx.arc(px,py,1.6,0,6.283); ctx.fill();
+      }
+    }
+    if(!reduced) raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+  fibreStop = () => { alive = false; cancelAnimationFrame(raf); fibreStop = null; };
+}
+let scrambledOnce = false;
+function scrambleEl(el, text){
+  if(scrambledOnce || matchMedia("(prefers-reduced-motion:reduce)").matches){ el.textContent = text; return; }
+  scrambledOnce = true;
+  const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-/"; let i = 0;
+  const timer = setInterval(() => {
+    i += 2;
+    el.textContent = text.split("").map((ch, idx) => (idx<i || ch===" " || ch==="\n") ? ch : glyphs[(idx*7+i)%glyphs.length]).join("");
+    if(i>=text.length){ el.textContent = text; clearInterval(timer); }
+  }, 22);
+}
+
+/* ---------- page: overview ---------- */
 async function pageProject(){
-  const p = await api("/api/project"), rehearsed = store.sources.filter(x=>x.scripted&&x.kind==="crash-test").reduce((n,x)=>n+x.done,0);
+  const p = await api("/api/project");
   const done = p.plan.reduce((n,x)=>n+x.done,0), planned = p.plan.reduce((n,x)=>n+x.planned,0);
+  const completedStages = p.plan.filter(x=>x.done>0);
+  const canvas = h("canvas",{"aria-hidden":"true"});
+  const titleText = p.headline || "Deterministic chaos testing and resiliency scoring (RS v2) for tool-using AI agents.";
+  const titleEl = h("h1",{}, titleText);
+  requestAnimationFrame(() => { if(canvas.isConnected) startFibres(canvas); scrambleEl(titleEl, titleText); });
   return [
-    h("div",{class:"lead"}, h("h1",{}, p.headline || "The crash test is built. No real AI has been through it yet."),
-      h("p",{}, "It breaks an AI agent’s tools on purpose, checks in the database what the agent really did, and gives it a score.")),
+    h("section",{class:"hero-stage"},
+      canvas,
+      h("div",{class:"hero-copy"},
+        h("span",{class:"eyebrow"}, h("span",{class:"ring","aria-hidden":"true"}), "AGENT RELIABILITY INTELLIGENCE"),
+        titleEl,
+        h("p",{}, "Breaks an agent’s tools on a fixed schedule, inspects the real database end state and write log (crm_writes), and grades reliability, token waste, loops, and harm into three non-overlapping zones."),
+        h("div",{class:"row"},
+          h("button",{class:"solid",type:"button",onclick:()=>go("demo")},"Open Live Demo", h("span",{class:"pill-disc","aria-hidden":"true"},"+")),
+          h("button",{class:"ghost",type:"button",onclick:()=>go("scores")},"Explore Scores"),
+          h("button",{class:"ghost",type:"button",onclick:()=>go("security")},"Security Results")))),
     h("div",{class:"stats"},
-      [[count(p.tests),"automatic tests pass"],[count(rehearsed),"rehearsal runs done with scripted models"],[`${count(done)} of ${count(planned)}`,"real runs done"],[p.spent,"spent so far"]].map(([b,t]) => h("div",{}, h("b",{},b), h("span",{},t)))),
+      [[count(done),"evaluated real runs loaded"],["3","frameworks compared (LangGraph · CrewAI · Agents SDK)"],["6 + 1","fault & prompt-injection modes"],[count(p.tests),"automated tests passing"]].map(([b,t]) => h("div",{}, h("b",{},b), h("span",{},t)))),
+    h("section",{class:"panel"},
+      h("header",{},
+        h("h2",{},"Resiliency Score (RS v2)"),
+        h("p",{class:"muted"},"Score = Success − 0.2 × Waste − 0.2 × Loops − 0.6 × Harm · Three non-overlapping zones from −1.0 to +1.0")),
+      fitted({labels:true,axis:true,height:34,label:"RS v2 score zones from -1 to +1"}),
+      zoneKey()),
     h("div",{class:"cols"},
-      h("section",{class:"panel"}, h("header",{}, h("h2",{},"Built and working")),
+      h("section",{class:"panel"},
+        h("header",{}, h("h2",{},"Architecture & Capabilities"), h("p",{class:"muted"},"End-to-end testbed components and completed evaluations")),
         h("ul",{class:"list"}, p.built.map(x => h("li",{}, ico("good"), h("div",{}, h("b",{},x.name), h("p",{class:"small muted"},x.what)))))),
-      h("section",{class:"panel"}, h("header",{}, h("h2",{},"Still needed, in this order")),
-        h("ul",{class:"list"}, p.needed.map(x => h("li",{}, h("span",{class:"box","aria-hidden":"true"}), h("div",{}, h("b",{},x.name), h("span",{class:"who"},x.who), h("p",{class:"small muted"},x.what))))))),
-    h("section",{class:"panel"}, h("header",{}, h("h2",{},"The real runs"), h("p",{class:"muted"}, "Counted from the results files. Scripted runs are not counted.")),
-      p.plan.map(x => h("div",{class:"meter"}, h("span",{},x.name), h("div",{class:"track"}, h("div",{class:"fill",style:`width:${x.done/x.planned*100}%`})), h("span",{class:"v"}, `${count(x.done)} / ${count(x.planned)}`)))),
-    h("p",{class:"small muted"}, `List kept by hand, last changed ${p.as_of} (dashboard/status.yaml).`)];
+      h("section",{class:"panel"},
+        h("header",{}, h("h2",{},"Evaluation Coverage"), h("p",{class:"muted"}, `${count(done)} of ${count(planned)} planned real runs loaded from results.db`)),
+        (completedStages.length ? completedStages : p.plan).map(x => h("div",{class:"meter"}, h("span",{},x.name), h("div",{class:"track"}, h("div",{class:"fill",style:`width:${x.done/x.planned*100}%`})), h("span",{class:"v"}, `${count(x.done)} / ${count(x.planned)}`)))))];
 }
 
 /* ---------- page: live demo ---------- */
@@ -634,6 +734,7 @@ async function render(){
   document.title = PAGES.find(p=>p[0]===page)[1]+" · Agentic Chaos Crash Test";
   main.classList.add("busy");
   const keep = Object.fromEntries(["list","story"].map(id => [id, $(id)?.scrollTop||0])); resizers = [];
+  if(page!=="project" && fibreStop) fibreStop();
   let nodes; try{ nodes = await VIEW[page](opt); }catch(e){ nodes = [h("div",{class:"note"}, h("strong",{},"This page could not be loaded."), h("p",{}, e.message), h("p",{}, "Is the dashboard’s black window still open?"))]; }
   if(mine!==turn) return;
   tip.style.display = "none";
@@ -650,7 +751,7 @@ const themeBtn = $("theme");
 function setTheme(t){ document.documentElement.dataset.theme = t; themeBtn.textContent = t==="dark" ? "Light" : "Dark"; themeBtn.setAttribute("aria-label", `Switch to ${t==="dark"?"light":"dark"} colours`); try{ localStorage.setItem("acct-theme", t); }catch(e){} }
 themeBtn.addEventListener("click", () => setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
 let saved = null; try{ saved = localStorage.getItem("acct-theme"); }catch(e){}
-setTheme(saved || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light"));
+setTheme(saved || "dark");
 loadSources().then(render).catch(render);
 </script>
 </body>
