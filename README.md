@@ -1,5 +1,7 @@
 # Agentic Chaos Crash Test
 
+[![CI](https://github.com/VarZ-96/agentic-chaos-crash-test/actions/workflows/ci.yml/badge.svg)](https://github.com/VarZ-96/agentic-chaos-crash-test/actions/workflows/ci.yml)
+
 **A deterministic fault-injection harness, database-verified grader, and composite resiliency score (`RS v2`) for tool-calling AI agents.**
 
 > **[Open Live Interactive Dashboard →](https://agentic-chaos-crash-test.vercel.app/)** · Explore all `1,740` evaluated runs, `RS v2` sensitivity sliders, security results, and step-by-step traces in the browser.
