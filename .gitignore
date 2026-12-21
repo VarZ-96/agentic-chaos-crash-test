@@ -72,7 +72,7 @@ logs/
 *.sqlite3
 *.db
 # the study's experiments: results.db and one folder per experiment (Section 7.1)
-data/
+/data/
 
 # =========================
 # Linting & Type Checking
