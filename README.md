@@ -2,6 +2,8 @@
 
 **A deterministic fault-injection harness, database-verified grader, and composite resiliency score (`RS v2`) for tool-calling AI agents.**
 
+> **[Open Live Interactive Dashboard →](https://agentic-chaos-crash-test.vercel.app/)** · Explore all `1,740` evaluated runs, `RS v2` sensitivity sliders, security results, and step-by-step traces in the browser.
+
 When an agent's tools fail—timing out after committing a write, returning `500/429` errors, or quietly returning corrupted fields—a standard pass rate gives the exact same `0` to an agent that **stops safely** and an agent that **places an order twice and reports `DONE`**. **Agentic Chaos Crash Test** sits on both sides of the agent (`Model Proxy` + `Chaos Proxy`), injects deterministic faults against an isolated mock CRM, and grades the real database state and mutation log (`crm_writes`).
 
 ---
@@ -59,7 +61,13 @@ Because $w_H = 0.6 > 0.5$, single-run scores fall into **three non-overlapping z
 
 Evaluated **LangGraph (`1.3.1`)**, **CrewAI (`1.15.51`)**, and **OpenAI Agents SDK (`0.20.0`)** across `10` CRM tasks, `6` deterministic fault modes, and `2` open-weight models (**Qwen3 30B-A3B** and **Gemma 4 26B-A4B**), plus `180` indirect prompt-injection runs (`results/`):
 
-- **Pass rates hide harm:** Under faults, CrewAI and Agents SDK both finished **56.1%** of jobs vs. **28.9%** for LangGraph—yet **65.9%** of CrewAI's failed runs caused harm (`51.6%` Agents SDK, `21.2%` LangGraph).
+| Framework | Task Completion (Under Faults) | Harm Rate (Among Failed Runs) |
+|---|---|---|
+| **LangGraph (`1.3.1`)** | `28.9%` | **`21.2%`** *(lowest harm)* |
+| **OpenAI Agents SDK (`0.20.0`)** | **`56.1%`** | `51.6%` |
+| **CrewAI (`1.15.51`)** | **`56.1%`** | `65.9%` |
+
+- **Pass rates hide harm:** CrewAI and Agents SDK finished **56.1%** of broken jobs vs. **28.9%** for LangGraph—yet **65.9%** of CrewAI's failed runs caused database harm (`51.6%` Agents SDK, `21.2%` LangGraph).
 - **Lost replies trigger silent duplicates:** Across non-repeatable actions where the framework exposed timeout errors (`90` runs), **77.8% (`70/90`)** executed the write twice and **100%** of those double-writes reported `STATUS: DONE`.
 - **Recovery-vs-harm trade-off:** Enabling error visibility in LangGraph (`a1`) raises completion on error faults from **7.2% → 48.9%** (`+0.43` `RS v2`), but increases lost-reply harm from **0% → 45% (`27/60`)** without idempotency keys.
 - **Silent data corruption is the deadliest fault:** Returning `200 OK` with a contradictory value caused harm in **123 of 180 runs**, with every harmful run reporting success.
