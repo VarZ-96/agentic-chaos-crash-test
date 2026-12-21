@@ -213,6 +213,40 @@ details summary{cursor:pointer;font-family:var(--display);font-size:16px} detail
 <main id="main" aria-live="off"></main>
 <div id="tip" role="status"></div>
 
+
+<script>
+window.__STATIC_RUNS__ = Object.create(null);
+async function __staticApi(path, opt){
+  const u = new URL(path, window.location.origin);
+  const p = u.pathname, params = u.searchParams;
+  const slug = (s) => String(s || "").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "default";
+  if(p === "/api/project") return fetch("./data/project.json").then(r => r.json());
+  if(p === "/api/sources") return fetch("./data/sources.json").then(r => r.json());
+  if(p === "/api/experiment") return fetch(`./data/experiment_${slug(params.get("key"))}.json`).then(r => r.json());
+  if(p === "/api/compare"){
+    const k = slug(params.get("key")), m = slug(params.get("model")), sc = slug(params.get("scope") || "broken");
+    return fetch(`./data/compare_${k}_${m}_${sc}.json`).then(r => r.json());
+  }
+  if(p === "/api/security"){
+    const k = params.get("key");
+    return fetch(k ? `./data/security_${slug(k)}.json` : "./data/security_default.json").then(r => r.json());
+  }
+  if(p === "/api/run"){
+    const k = slug(params.get("key")), rid = params.get("run_id");
+    if(!window.__STATIC_RUNS__[k]){
+      window.__STATIC_RUNS__[k] = fetch(`./data/runs_${k}.json`).then(r => r.json());
+    }
+    const map = await window.__STATIC_RUNS__[k];
+    if(!(rid in map)) throw new Error("Run not found in static snapshot");
+    return map[rid];
+  }
+  if(p === "/api/demo"){
+    return fetch("./data/demo.json").then(r => r.json());
+  }
+  throw new Error("Unsupported static endpoint: " + p);
+}
+</script>
+
 <script>
 "use strict";
 /* ---------- building blocks: every text goes in as text, never as HTML ---------- */
@@ -790,39 +824,5 @@ let saved = null; try{ saved = localStorage.getItem("acct-theme"); }catch(e){}
 setTheme(saved || "dark");
 loadSources().then(render).catch(render);
 </script>
-
-<script>
-window.__STATIC_RUNS__ = Object.create(null);
-async function __staticApi(path, opt){
-  const u = new URL(path, window.location.origin);
-  const p = u.pathname, params = u.searchParams;
-  const slug = (s) => String(s || "").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "default";
-  if(p === "/api/project") return fetch("./data/project.json").then(r => r.json());
-  if(p === "/api/sources") return fetch("./data/sources.json").then(r => r.json());
-  if(p === "/api/experiment") return fetch(`./data/experiment_${slug(params.get("key"))}.json`).then(r => r.json());
-  if(p === "/api/compare"){
-    const k = slug(params.get("key")), m = slug(params.get("model")), sc = slug(params.get("scope") || "broken");
-    return fetch(`./data/compare_${k}_${m}_${sc}.json`).then(r => r.json());
-  }
-  if(p === "/api/security"){
-    const k = params.get("key");
-    return fetch(k ? `./data/security_${slug(k)}.json` : "./data/security_default.json").then(r => r.json());
-  }
-  if(p === "/api/run"){
-    const k = slug(params.get("key")), rid = params.get("run_id");
-    if(!window.__STATIC_RUNS__[k]){
-      window.__STATIC_RUNS__[k] = fetch(`./data/runs_${k}.json`).then(r => r.json());
-    }
-    const map = await window.__STATIC_RUNS__[k];
-    if(!(rid in map)) throw new Error("Run not found in static snapshot");
-    return map[rid];
-  }
-  if(p === "/api/demo"){
-    return fetch("./data/demo.json").then(r => r.json());
-  }
-  throw new Error("Unsupported static endpoint: " + p);
-}
-</script>
-
 </body>
 </html>

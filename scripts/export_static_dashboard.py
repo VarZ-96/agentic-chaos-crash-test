@@ -126,7 +126,7 @@ def export(out_dir: Path | None = None) -> Path:
     )
     if patched == html:
         raise RuntimeError("Could not locate api() helper in dashboard/index.html")
-    patched = patched.replace("</body>", STATIC_SHIM + "\n</body>", 1)
+    patched = patched.replace("<script>", STATIC_SHIM + "\n<script>", 1)
     (target / "index.html").write_text(patched, encoding="utf-8")
     return target
 
