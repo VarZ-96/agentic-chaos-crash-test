@@ -245,7 +245,7 @@ def test_a_provider_error_is_repeated_once(fresh):
     assert runner.pending()[0][1].run_id != attempts[0]["run_id"]   # done: not tried a third time
 
 
-@pytest.mark.parametrize("kind,limit", [("qualify", 0.3), ("mcp", 2.0)])  # MCP setup takes ~0.5 s
+@pytest.mark.parametrize("kind,limit", [("qualify", 0.3), ("mcp", 0.8)])  # MCP setup takes ~0.5 s
 def test_the_time_limit_caps_the_run_and_it_is_still_collected(fresh, kind, limit):
     stack, results = fresh
     services = Services.of(stack)
@@ -253,9 +253,8 @@ def test_the_time_limit_caps_the_run_and_it_is_still_collected(fresh, kind, limi
     # The limit has to fall after the first model call and tool call, and before the model
     # proxy's cap of 40 calls. LangGraph has no step limit of its own below that cap (the Agents
     # SDK's 10 turns could end first), so with fake:cycle it is still going. A busy machine, or a
-    # fresh environment, can take longer over the first call: the limit then doubles, at most
-    # three times, each try in an experiment of its own and as a new attempt (the services
-    # remember a closed run ID, so a try cannot reuse one).
+    # fresh environment, can take longer over the first call (double the limit) or finish all 40
+    # calls before the timer on a fast runner (halve the limit), up to three retries.
     for attempt in range(1, 5):
         eid = f"exp{attempt}"
         runner = Runner(results=results, services=services, experiment_id=eid, kind=kind,
@@ -266,9 +265,11 @@ def test_the_time_limit_caps_the_run_and_it_is_still_collected(fresh, kind, limi
                          if s.framework == "langgraph" and s.condition == "none")
         o = runner.execute(idx, spec, attempt)
         [run] = rows(results, "runs", experiment_id=eid)
-        if (run["steps"] and rows(results, "tool_calls", experiment_id=eid)) or attempt == 4:
+        calls = rows(results, "model_calls", experiment_id=eid)
+        hit_cap = bool(calls and calls[-1]["error"] == "cap")
+        if (run["steps"] and rows(results, "tool_calls", experiment_id=eid) and not hit_cap) or attempt == 4:
             break
-        limit *= 2
+        limit = limit / 2 if hit_cap else limit * 2
     assert (o.status, o.ending) == ("done", "capped")
     assert run["error"] == f"runner time limit of {limit:g} s" and run["excluded"] == 0
     calls = rows(results, "model_calls", experiment_id=eid)
